@@ -1,49 +1,35 @@
-# Lean-UX-to-Code
-Lean UX キャンバスから、デザインモック作成、フロントエンド＋バックエンドの仕様駆動開発実装の一連の流れの試行を行ったリポジトリです。
-> 太陽光発電データ（1時間間隔）を題材に利用。
+# Lean-UX-to-Anomaly-Monitor
+[Lean-UX-to-Code](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)の続編です。
+- 引き続き、太陽光発電データ（1時間間隔）を題材に利用。
+- 経年劣化に対し、統計的工程管理（SPC）ベースの異常検知機能を追加。
+- 発電量の経年劣化の定量化を行うには、天候の影響を取り除く必要があり、これに伴うコアロジックを追加。
+- 前回同様、Lean UX キャンバス起点でソフトウェアの機能追加を実施。
 
-> UX ～ 仕様駆動開発による実装まで、所要期間 2日。初回実装で一発かつ正常に動作することを確認。
-
-**デザインモック（クリックで操作可能なモックを開く）**
+**デザインモック：TBD（クリックで操作可能なモックを開く）**
 
 [![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)
 
-## 目標と実行結果
-1. VS Code 内での Lean UX キャンバスの作成。
-    - markdown で、Lean UX キャンバスを検討、テキスト情報として作成する。
-    - 生成 AI を使って `.drawio` ファイルを作成する。（[プロンプト](prompts_SDD/draw_lean_ux_canvas.md)）
-    - VS Code の Draw.io Integration 拡張機能を使って、図の内容を確認する。
-    - VS Code の `Draw.io: Convert To...` コマンドで、`.drawio.svg` ファイルに変換する（markdown ファイルへの埋め込みのため）。
-    - 変換後、作成した `markdown` ファイルに図を埋め込みする。
-2. UI の要件定義と情報設計。
-    - 生成 AI の支援の上、[要件定義](ux/scope-requirements.md) を実施する。（[プロンプト](prompts_SDD/draft_scope_requirements.md)）
-    - 生成 AI の支援の上、[情報設計＋ワイヤーフレーム設計](ux/information-architecture.md) を実施する。（[プロンプト](prompts_SDD/create_information_architecture.md)）
-        > 情報設計書のみだとイメージしにくいので、ワイヤーフレームとセットで検討する。ワイヤーフレーム作成後、`.drawio.svg` に変換し、情報設計書のリンク先も整合させておく。
-3. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)の作成。
-    - 生成 AI に、単一 HTML で動作するデザインモックを実装させる。（[プロンプト](prompts_SDD/create_design_mock.md)）
-    -  `CDN` を利用する。
-        > `CDN（Content Delivery Network）`：インターネット上の配信サーバーに置かれたライブラリ（JavaScript や CSS など）を、URL 指定だけで直接ブラウザに読み込ませる仕組み。
-    - **表層デザイン（ビジュアル）の方針** については、指示[プロンプト](prompts_SDD/create_design_mock.md)内で要求を記述する必要がある。
-4. バックエンド部分の notebook 構築。（notebook が仕様を兼ねる。）
-    - 生成 AI に、コアロジック確認にフォーカスした [`notebook`](notebook/backend_validation.ipynb) を実装させる。（[プロンプト](prompts_SDD/create_backend_notebook.md)）
-        > `notebook` は、`markdown` による説明とコードの動作結果が一体になった、仕様駆動開発における、コアロジックの仕様書を兼ねる。スクリプト向けのソフトウェアアーキテクチャ実装は適さないので、責務をコアロジック確認にフォーカスさせる。
+## 開発の進め方
+- [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)に対する機能追加として、異常検知を実装する。
+    > 仕様駆動開発のドキュメント一式（永続的ドキュメント、ステアリングファイル, UX など設計書、バックエンド確認用 `notebook` など）、`src`/`test` コードを引き継いで実装を行う。
 
-    - `notebook` 実装とあわせ、デザインモックとのデータの整合性（データ品質, 可視化など）を確認し、[レポート](notebook/backend-validation-report.md)として出力させる。
-5. フロントエンド部分の事前検証。
-   - フロントエンドには `NiceGUI` を採用する想定。Python 中心で Web UI を記述できるフレームワークであり、PoC・MVP ソフトウェアの高速な実装に適している。
-   - [事前検証スクリプト](notebook/nicegui_spike.py)を実装し、Microsoft Edge 実機で以下を検証・レポート化した（[プロンプト](prompts_SDD/create_frontend_spike.md) / [検証レポート](notebook/frontend-validation-report.md)）。
-     - デザインモックの表現・インタラクションが `NiceGUI` 上で破綻なく再現できるかの確認。
-     - ブラウザ制約が絡む機能（複数 D&D・フォルダ選択・非同期 Loading 等）の確実な実装パターンの確定。
-     - `NiceGUI` 内部の仕組み（`FastAPI` / `WebSocket` / `Vue`・`Quasar`）と、UI 層とバックエンド層の安全な責務境界の把握。
-     - 本実装へ向けた技術的リスク・回避策・上流ドキュメントへのフィードバック抽出。
-6. 仕様駆動開発（SDD）によるフロントエンド + バックエンドの実装。
-   - ユーザーは仕様の記述・承認に専念し、その仕様を起点にソフトウェアを実装する仕組みを検証（[指示プロンプト](prompts_SDD/create_sdd_specs.md) / [永続的ドキュメント](docs/)）。
-     - ソフトウェアアーキテクチャにクリーンアーキテクチャを採用。
-     - フロントエンドとバックエンドの疎結合化、およびドメイン層（コアロジック）の UI フレームワーク・外部 I/O からの独立性を確保。
-     - 最内層のドメイン層から「実装＋単体テスト確認」を進め、完了後に外側の層へ段階的に広げることで実装の手戻りを最小化。
-   - **結果:** 事前のバックエンド／フロントエンド技術検証で境界条件と技術制約を仕様へ織り込んだことで、初回実装で一発かつ正常に動作することを確認。
-7. `PyInstaller` によるパッケージ化。
-   - 完成済みの太陽光発電分析アプリケーションを、Python 環境の操作なしにダブルクリックで起動できる Windows 向け実行ファイル（`.exe`）としてパッケージング。（[指示プロンプト](prompts_SDD/create_package_exe.md)）
+## 目標と実行結果
+1. `notebook` による発電量の理論値算出のコアロジック確認。
+    - TBD。
+1. `notebook` による異常検知アルゴリズムの動作確認。
+    - TBD。
+3. VS Code 内での Lean UX キャンバスの作成。
+    - TBD。
+4. UI の要件定義と情報設計。
+    - TBD
+5. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)の作成。
+    - TBD
+6. フロントエンド部分の事前検証。
+   - TBD
+7. 仕様駆動開発（SDD）によるフロントエンド + バックエンドの実装。
+   - TBD
+8. `PyInstaller` によるパッケージ化。
+   - TBD
 
 ## フォルダ・ファイル構成
 |フォルダ・ファイル|説明|備考|
@@ -64,7 +50,7 @@ Lean UX キャンバスから、デザインモック作成、フロントエン
 ## 環境
 - 開発環境：Windows / Python / VS Code / Antigravity
 
-## アプリの起動・Windows 実行ファイル（`.exe`）ビルド手順
+## アプリの起動・Windows 実行ファイル（`.exe`）ビルド手順：TBD
 
 ### 開発環境での起動
 ```powershell
@@ -92,9 +78,8 @@ uv run --isolated --no-dev --with pyinstaller pyinstaller `
 - **終了方法**：開いたコンソールウィンドウを閉じるか、コンソール上で `Ctrl+C` を押してください。
 
 ## 技術ブログ（Zenn）
-1. [Lean UX to Code：UX と仕様駆動開発（SDD）で UI をロジカルに素早く構築する](https://zenn.dev/is_rw/articles/3c25181082e029)
+1. [TBD](https://zenn.dev/is_rw/articles/TBD)
+2. [Lean UX to Code：UX と仕様駆動開発（SDD）で UI をロジカルに素早く構築する](https://zenn.dev/is_rw/articles/3c25181082e029)
 
 ## 参考文献
-1. [Jeff Gothelf, Josh Seiden 著, 坂田一倫 監訳, 児島修 訳, Lean UX 第3版 ―アジャイルなチームによるプロダクト開発, オライリー・ジャパン, 2022](https://www.oreilly.co.jp/books/9784873119984/)
-2. [西見公宏，吉田真吾，大嶋勇樹, 実践Claude Code入門 ―現場で活用するためのAIコーディングの思考法, 技術評論社, 2025](https://gihyo.jp/book/2026/978-4-297-15354-0)
-3. [Jesse James Garrett 著, 上野学, 篠原稔和 訳, The Elements of User Experience 5段階モデルで考えるUXデザイン, マイナビブックス, 2022](https://book.mynavi.jp/ec/products/detail/id=129696)
+1. [Peihua Qiu, Introduction to Statistical Process Control, CRC Press, 2014](https://www.routledge.com/Introduction-to-Statistical-Process-Control/Qiu/p/book/9781439847992)
