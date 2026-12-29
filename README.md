@@ -1,7 +1,7 @@
 # Lean-UX-to-Anomaly-Monitor
-[Lean-UX-to-Code](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)の続編です。
+[Lean-UX-to-Code](https://github.com/IS-reaction-wheel/Lean-UX-to-Code) の続編です。
 - 引き続き、太陽光発電データ（1時間間隔）を題材に利用。
-- 経年劣化に対し、統計的工程管理（SPC）ベースの異常検知機能を追加。
+- 経年劣化に対し、統計的工程管理（SPC：Statistical Process Control）ベースの異常検知機能を追加。
 - 発電量の経年劣化の定量化を行うには、天候の影響を取り除く必要があり、これに伴うコアロジックを追加。
 - 前回同様、Lean UX キャンバス起点でソフトウェアの機能追加を実施。
 
@@ -15,8 +15,18 @@
 
 ## 目標と実行結果
 1. `notebook` による発電量の理論値算出のコアロジック確認。
-    - TBD。
-1. `notebook` による異常検知アルゴリズムの動作確認。
+    > 横浜地方気象台の気象データを使用する。
+
+    > ロジックの詳細は [`notebook`]() 参照。
+    - 水平面・大気外全天日射量 $H_0$ と可照時間 $N_0$ の理論値計算。
+        > 太陽位置・大気外日射の理論値計算は Spencer 式（1971）を使用。その日次積分は解析解による。
+    - 日照率から水平面実日射量 $H$ への補正。
+        > 近藤ほか（1991）（参考文献 4）を使用。
+    - 太陽光パネル設置角度に対する斜面全天日射量 $H_T$ の計算。
+        > Erbs 日次直散分離モデル + Liu–Jordan 等方性斜面日射モデルを使用。
+    - 太陽光発電量の温度補正値 $\hat{E}$ の計算。
+        > JIS C 8907 による。
+2. `notebook` による異常検知アルゴリズムの動作確認。
     - TBD。
 3. VS Code 内での Lean UX キャンバスの作成。
     - TBD。
@@ -82,4 +92,19 @@ uv run --isolated --no-dev --with pyinstaller pyinstaller `
 2. [Lean UX to Code：UX と仕様駆動開発（SDD）で UI をロジカルに素早く構築する](https://zenn.dev/is_rw/articles/3c25181082e029)
 
 ## 参考文献
+### 異常検知（統計的工程管理（SPC：Statistical Process Control））
 1. [Peihua Qiu, Introduction to Statistical Process Control, CRC Press, 2014](https://www.routledge.com/Introduction-to-Statistical-Process-Control/Qiu/p/book/9781439847992)
+
+### 太陽光発電量のドメイン情報
+
+#### 水平面・大気外全天日射量 $H_0$ と可照時間 $N_0$ の理論値計算
+2. [M. J. Reno, C. W. Hansen, and J. S. Stein, "Global Horizontal Irradiance Clear Sky Models: Implementation and Analysis", Sandia National Laboratories Technical Report SAND2012-2389, March 2012 (OSTI PDF / DOI: 10.2172/1039404).](https://www.osti.gov/biblio/1039404)
+3. [Allen, Richard G., et al. "Crop evapotranspiration-Guidelines for computing crop water requirements-FAO Irrigation and drainage paper 56." Fao, rome 300.9 (1998): D05109.](https://www.fao.org/4/x0490e/x0490e00.htm#Contents)
+    > 日次積分の解析解：[chapter 3 Eq.21](https://www.fao.org/4/x0490e/x0490e07.htm)
+
+#### 日照率から水平面実日射量 $H$ への補正
+4. [近藤純正, 中村亘, 山崎剛. "日射量および下向き大気放射量の推定." 天気 38.1 (1991): 41-48.](https://www.metsoc.jp/tenki/pdf/1991/1991_01_0041.pdf)
+
+#### 太陽光パネル設置角度に対する斜面全天日射量 $H_T$ の計算
+5. [Berrizbeitia, Saioa Etxebarria, Eulalia Jadraque Gago, and Tariq Muneer. "Empirical models for the estimation of solar sky-diffuse radiation. A review and experimental analysis." Energies 13.3 (2020): 701.](https://www.mdpi.com/1996-1073/13/3/701)
+6. [Klein, S. A. Calculation of monthly average insolation on tilted surfaces. No. CONF-760842-15. Wisconsin Univ., Madison (USA). Solar Energy Lab., 1976.](https://www.osti.gov/biblio/7127276)
