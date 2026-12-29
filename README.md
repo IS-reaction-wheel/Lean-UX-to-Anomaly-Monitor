@@ -14,10 +14,12 @@
     > 仕様駆動開発のドキュメント一式（永続的ドキュメント、ステアリングファイル, UX など設計書、バックエンド確認用 `notebook` など）、`src`/`test` コードを引き継いで実装を行う。
 
 ## 目標と実行結果
-1. `notebook` による発電量の理論値算出のコアロジック確認。
+1. `notebook` による発電量の理論値算出のコアロジック確認。（[指示プロンプト](prompts_SDD/create_weather_normalization_validation.md)）
     > 横浜地方気象台の気象データを使用する。
 
-    > ロジックの詳細は [`notebook`]() 参照。
+    > ロジックの詳細は [`notebook`](notebook/weather_normalization_validation.ipynb) 参照。
+
+    > 確認結果は[レポート](notebook/weather-normalization-validation-report.md)を参照。
     - 水平面・大気外全天日射量 $H_0$ と可照時間 $N_0$ の理論値計算。
         > 太陽位置・大気外日射の理論値計算は Spencer 式（1971）を使用。その日次積分は解析解による。
     - 日照率から水平面実日射量 $H$ への補正。
