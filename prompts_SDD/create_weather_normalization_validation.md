@@ -43,18 +43,20 @@
 
 ### ステップ 1：水平面・大気外全天日射量 $`H_0`$ と可照時間 $`N_0`$ （日次）
 - **太陽位置（Spencer 式, 1971）**
-  - 年の日数 $`D_{\mathrm{year}}`$ （平年 `365`、うるう年 `366`）、1 月 1 日を 1 とする通日 $`d_n`$ から年角 $`\Gamma`$ [rad]、地心太陽距離補正係数 $`E_0 = (r_0 / r)^2`$ 、太陽赤緯 $`\delta`$ [rad] を算出する。
+  - 年角 $`\Gamma`$ （NOAA 式の代表時刻を日次正午 $`\mathrm{hour} = 12`$ とし、時刻項 $`(\mathrm{hour} - 12) / 24 = 0`$ とおく。年の日数 $`D_{\mathrm{year}}`$ は平年 `365` またはうるう年 `366`、1 月 1 日を 1 とする通日を $`d_n`$ とする）：
 
 $$
-\Gamma = \frac{2\pi(d_n - 1)}{D_{\mathrm{year}}}
+\Gamma = \frac{2\pi}{D_{\mathrm{year}}}(d_n - 1) \qquad (D_{\mathrm{year}} = 365 \text{ またはうるう年 } 366)
 $$
+
+  - 地心太陽距離補正係数 $`E_0 = (r_0 / r)^2`$ （Bird & Riordan, 1984 / 1986）および太陽赤緯 $`\delta`$ [rad]（NOAA『General Solar Position Calculations』）：
 
 $$
 E_0 = 1.000110 + 0.034221\cos\Gamma + 0.001280\sin\Gamma + 0.000719\cos 2\Gamma + 0.000077\sin 2\Gamma
 $$
 
 $$
-\delta = 0.006918 - 0.399912\cos\Gamma + 0.070257\sin\Gamma - 0.006758\cos 2\Gamma + 0.000907\sin 2\Gamma - 0.002697\cos 3\Gamma + 0.001480\sin 3\Gamma
+\delta = 0.006918 - 0.399912\cos\Gamma + 0.070257\sin\Gamma - 0.006758\cos 2\Gamma + 0.000907\sin 2\Gamma - 0.002697\cos 3\Gamma + 0.00148\sin 3\Gamma
 $$
 
 - **日次積分の解析解（FAO-56 Chapter 3 Eq. 21, 25, 34）**
@@ -72,7 +74,7 @@ $$
 H_0 = \frac{86400}{\pi} I_{\mathrm{sc}} E_0 (\omega_s\sin\phi\sin\delta + \cos\phi\cos\delta\sin\omega_s) \times 10^{-6}
 $$
 
-- **出典**：Sandia National Laboratories `SAND2012-2389` (Reno et al., 2012) / FAO-56 (Allen et al., 1998, Ch.3)
+- **出典**：NOAA『General Solar Position Calculations』([solareqns.PDF](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)) / R. E. Bird & C. Riordan (SERI/TR-215-2436, 1984; *J. Clim. Appl. Meteorol.*, 25, 87–97, 1986) / FAO-56 (Allen et al., 1998, Ch.3)
 
 ### ステップ 2：日照率から水平面実日射量 $`H`$ への補正（近藤ほか, 1991）
 - 実測日照時間 $`N`$ [時間] から日照率 $`s = \mathrm{clip}(N / N_0,\ 0,\ 1)`$ を算出（大気屈折による $`N / N_0 > 1`$ をクランプ）。
