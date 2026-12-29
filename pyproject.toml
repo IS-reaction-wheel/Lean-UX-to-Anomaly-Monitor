@@ -1,5 +1,5 @@
 [project]
-name = "lean-ux-to-code"
+name = "lean-ux-to-anomaly-monitor"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
