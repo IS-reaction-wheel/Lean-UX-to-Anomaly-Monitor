@@ -32,7 +32,8 @@
 
     > ただし、データには、冬に発電効率が減少、夏に発電効率が上昇する季節性変動が見られており、健全性確認データとしては季節調整を行った方が良さそう。毎年同程度の季節変動が発生しているので、設備まわり（設置条件や物理特性など）の系統誤差なのではないかと思われる。
 2. `notebook` によるデータの季節調整方法の検討。
-    - TBD。
+    - 検討の結果、調和回帰（次数2）での乗法季節調整を採用する。
+        > [指示プロンプト](prompts_SDD/create_seasonal_adjustment_validation.md), [`notebook`](notebook/seasonal_adjustment_validation.ipynb), [レポート](notebook/seasonal-adjustment-validation-report.md)。
 3. `notebook` による異常検知アルゴリズムの動作確認。
     - TBD。
 4. VS Code 内での Lean UX キャンバスの作成。
