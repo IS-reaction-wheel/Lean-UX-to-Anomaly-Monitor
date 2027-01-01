@@ -32,8 +32,16 @@ def render_settings_dialog(
     cfg = state.config
     dialog = ui.dialog().props("position=right full-height")
 
-    with dialog, ui.card().classes("w-[380px] h-full bg-white p-5 flex flex-col justify-between"):
-        with ui.column().classes("w-full gap-4 overflow-y-auto"):
+    with (
+        dialog,
+        ui.card().classes(
+            "w-[420px] max-w-[95vw] h-full bg-white p-5 flex flex-col flex-nowrap "
+            "justify-between overflow-hidden"
+        ),
+    ):
+        with ui.column().classes(
+            "w-full flex-1 min-h-0 gap-3 overflow-y-auto overflow-x-hidden pr-1"
+        ):
             with ui.row().classes("w-full items-start justify-between border-b pb-3"):
                 with ui.column().classes("gap-0.5"):
                     ui.label("詳細設定（計算前提・パラメータ）").classes(
@@ -130,15 +138,15 @@ def render_settings_dialog(
                     options={
                         52: "52 週（既定：1年間・SMC事前較正済み）",
                         104: "104 週（2年間・SMC事前較正済み）",
-                        26: "26 週（半年・近似較正）",
+                        26: "26 週（半年・SMC事前較正済み）",
                     },
                     value=cfg.cpd_window_weeks,
                     label="水準変化（CPD）監視窓幅",
                 ).classes("w-full")
                 ui.label(
-                    "※ 既定値（52週・α=0.005/0.01）および 26/104 週プリセットでは"
+                    "※ 26 / 52 / 104 週プリセット（α=0.005/0.01/0.03/0.05）では"
                     " SMC 事前較正済みテーブルを使用して高速・決定的に計算します。"
-                ).classes("text-[11px] text-slate-500")
+                ).classes("w-full text-[11px] text-slate-500 break-words")
                 if (
                     state.result is not None
                     and state.result.anomaly is not None
@@ -162,8 +170,10 @@ def render_settings_dialog(
                             f"注意 {th.cpd_warn_limit_at_window:.3f}"
                         )
 
-        # フッターボタン
-        with ui.row().classes("w-full items-center justify-between pt-3 border-t border-slate-200"):
+        # フッターボタン（常に下端固定・横スクロールなし）
+        with ui.row().classes(
+            "w-full shrink-0 items-center justify-between pt-3 border-t border-slate-200"
+        ):
 
             async def _handle_reset() -> None:
                 res = on_reset()

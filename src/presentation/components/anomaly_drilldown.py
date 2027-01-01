@@ -271,11 +271,10 @@ def render_anomaly_drilldown(
                     with ui.expansion("各指標の計算定義を見る").classes(
                         "w-full text-[11px] text-slate-500 mt-1"
                     ):
-                        ui.label(
-                            "・実発電量 合計：検知区間内の週次実発電量の合計（kWh）\n"
-                            "・期待発電量 合計：気象理論発電量 × 季節復元基準効率 の合計\n"
-                            "・差分（ロス目安）：実発電量 合計 − 期待発電量 合計"
-                        ).classes("text-[11px] text-slate-500 whitespace-pre-line p-1")
+                        with ui.column().classes("p-1 gap-0.5 text-[11px] text-slate-500"):
+                            ui.label("・実発電量：この期間に実際に発電した合計")
+                            ui.label("・期待発電量：天候・季節から見込まれる発電量")
+                            ui.label("・差分：実発電量 − 期待発電量（マイナスがロス）")
 
                 # 合流している検知結果＋因果メモ＋統計的根拠
                 with ui.column().classes("w-full border border-slate-200 rounded-md p-3 gap-1.5"):

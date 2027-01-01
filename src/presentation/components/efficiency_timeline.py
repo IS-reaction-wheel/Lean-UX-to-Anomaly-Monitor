@@ -8,7 +8,6 @@ from nicegui import events, ui
 
 from src.application.dto import AnomalyAnalysisResult
 from src.presentation.presenters.anomaly_chart_options import build_timeline_options
-from src.presentation.presenters.anomaly_formatters import method_display_label, method_tech_name
 from src.presentation.state import DashboardState, EfficiencyMode, MethodKey
 
 
@@ -241,21 +240,21 @@ def render_efficiency_timeline(
                 "flex-1 text-[11px] text-slate-600 bg-slate-50 rounded border border-slate-200"
             ):
                 with ui.column().classes("p-2 gap-1 text-[11px] text-slate-600"):
-                    cpd_tech = method_tech_name("cpd", anomaly.config)
-                    ewma_tech = method_tech_name("ewma", anomaly.config)
-                    t2_tech = method_tech_name("t2", anomaly.config)
                     ui.label(
-                        f"・{method_display_label('cpd')}（{cpd_tech}）："
-                        "直近 1 年内で少し前と今の水準が一段変わったかを検知し変化点を示します。"
+                        "・水準変化（CPD 平均）：設定した監視期間内で、少し前と今の平均水準が"
+                        "一段変わったかを検知し変化点を示します。"
                     )
                     ui.label(
-                        f"・{method_display_label('ewma')}（{ewma_tech}）："
-                        "全期間の基準に対して直近の傾向が持続的にずれていないかを検知します。"
+                        "・傾向ずれ（SS-EWMA 平均）：全期間の基準に対して、"
+                        "直近の傾向が持続的にずれていないかを検知します。"
                     )
                     ui.label(
-                        f"・{method_display_label('t2')}（{t2_tech}）："
-                        "1 週だけ極端に外れた突発値を検知し、他手法の基準計算から自動除外します。"
+                        "・突発値（逐次 T²・母数保護）：1 週だけ極端に外れた突発値を検知し、"
+                        "他手法の基準計算から自動除外します。"
                     )
+                    ui.label(
+                        "※ 現在の監視窓幅やしきい値設定は右上の「詳細設定」から確認・変更できます。"
+                    ).classes("text-slate-500")
 
             excl_days = (
                 anomaly.excluded_power_incomplete_days + anomaly.excluded_weather_missing_days
