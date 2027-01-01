@@ -39,6 +39,8 @@ def render_efficiency_timeline(
     chk_warn_holder: list[ui.checkbox] = []
     chk_method_holders: dict[MethodKey, ui.checkbox] = {}
     btn_clear_holder: list[ui.button] = []
+    eff_legend_holder: list[ui.label] = []
+    base_legend_holder: list[ui.label] = []
 
     def _refresh_chart_in_place() -> None:
         if not chart_holder:
@@ -80,6 +82,14 @@ def render_efficiency_timeline(
                 chk.value = wanted
         if btn_clear_holder:
             btn_clear_holder[0].set_visibility(state.selected_event_id is not None)
+        if eff_legend_holder:
+            eff_legend_holder[0].set_text(
+                "季節調整後効率" if state.efficiency_mode == "sa" else "未調整効率"
+            )
+        if base_legend_holder:
+            base_legend_holder[0].set_text(
+                "逐次基準線" if state.efficiency_mode == "sa" else "季節基準線"
+            )
 
     def _set_mode(mode: EfficiencyMode) -> None:
         if state.efficiency_mode == mode:
@@ -176,7 +186,21 @@ def render_efficiency_timeline(
                     ui.label("上振れ（参考）")
                 with ui.row().classes("items-center gap-1"):
                     ui.label("◇").classes("text-xs font-bold text-red-600 leading-none")
-                    ui.label("推定変化点（水準変化）")
+                    ui.label("推定変化点")
+                with ui.row().classes("items-center gap-1"):
+                    ui.element("span").classes("inline-block w-3.5 border-t-2 border-slate-800")
+                    eff_lbl = ui.label(
+                        "季節調整後効率" if state.efficiency_mode == "sa" else "未調整効率"
+                    )
+                    eff_legend_holder.append(eff_lbl)
+                with ui.row().classes("items-center gap-1"):
+                    ui.element("span").classes(
+                        "inline-block w-3.5 border-t border-dashed border-slate-400"
+                    )
+                    base_lbl = ui.label(
+                        "逐次基準線" if state.efficiency_mode == "sa" else "季節基準線"
+                    )
+                    base_legend_holder.append(base_lbl)
 
             btn_clear = ui.button(
                 "× 選択解除",

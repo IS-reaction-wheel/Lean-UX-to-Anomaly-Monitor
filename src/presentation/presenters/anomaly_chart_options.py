@@ -338,15 +338,9 @@ def build_timeline_options(
             "axisPointer": {"type": "line"},
         },
         "axisPointer": {"link": [{"xAxisIndex": "all"}]},
-        "legend": {
-            "top": 0,
-            "right": 18,
-            "itemHeight": 10,
-            "textStyle": {"fontSize": 11, "color": "#475569"},
-            "data": [eff_name, base_name],
-        },
+        "legend": {"show": False},
         "grid": [
-            {"left": 112, "right": 18, "top": 44, "height": "52%"},
+            {"left": 112, "right": 18, "top": 24, "height": "58%"},
             {"left": 112, "right": 18, "top": "74%", "height": "20%"},
         ],
         "xAxis": [
