@@ -107,7 +107,7 @@ uv run --isolated --no-dev --with pyinstaller pyinstaller `
 - **終了方法**：開いたコンソールウィンドウを閉じるか、コンソール上で `Ctrl+C` を押してください。
 
 ## 技術ブログ（Zenn）
-1. [TBD](https://zenn.dev/is_rw/articles/TBD)
+1. [Lean UX × 異常検知：既存アプリに統計的異常検知UIを仕様駆動開発で統合](https://zenn.dev/is_rw/articles/5f2f1f25f719ff)
 2. [Lean UX to Code：UX と仕様駆動開発（SDD）で UI をロジカルに素早く構築する](https://zenn.dev/is_rw/articles/3c25181082e029)
 
 ## 参考文献
