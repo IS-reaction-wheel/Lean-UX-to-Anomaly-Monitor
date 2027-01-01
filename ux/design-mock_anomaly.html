@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>太陽光発電 異常検知モニター — デザインモック（表層）</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+<style>
+  body { font-family: "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; background: #f8fafc; color: #1e293b; min-width: 1024px; }
+  .num { font-variant-numeric: tabular-nums; }
+  .hatch { background-image: repeating-linear-gradient(45deg, #e2e8f0 0 4px, #f8fafc 4px 8px); }
+  .mock-btn { padding: 2px 10px; border-radius: 4px; font-size: 12px; border: 1px solid #475569; color: #e2e8f0; transition: all .12s; }
+  .mock-btn:hover { background: #334155; }
+  .mock-btn.active { background: #fbbf24; color: #0f172a; border-color: #fbbf24; font-weight: 700; }
+  .main-tab { padding: 9px 18px; font-size: 14px; font-weight: 600; border-bottom: 2px solid transparent; color: #64748b; transition: all .12s; }
+  .main-tab:hover { color: #0f172a; }
+  .main-tab.active { color: #1d4ed8; border-color: #1d4ed8; }
+  .sub-tab { padding: 7px 14px; font-size: 13px; border-bottom: 2px solid transparent; color: #64748b; }
+  .sub-tab:hover { color: #0f172a; }
+  .sub-tab.active { color: #1d4ed8; border-color: #1d4ed8; font-weight: 600; }
+  .seg button { padding: 3px 10px; font-size: 11px; border: 1px solid #cbd5e1; background: #fff; color: #475569; transition: all .1s; }
+  .seg button:first-child { border-radius: 5px 0 0 5px; }
+  .seg button:last-child { border-radius: 0 5px 5px 0; border-left: none; }
+  .seg button.on { background: #1e293b; color: #fff; border-color: #1e293b; font-weight: 600; }
+  .ev-card { transition: all .12s; cursor: pointer; }
+  .ev-card:hover { border-color: #94a3b8; background: #f8fafc; }
+  .ev-card.selected { border-color: #dc2626; background: #fef2f2; box-shadow: 0 0 0 1px #dc2626; }
+  .ev-card.selected-up { border-color: #2563eb; background: #eff6ff; box-shadow: 0 0 0 1px #2563eb; }
+  .ev-card.selected-warn { border-color: #d97706; background: #fffbeb; box-shadow: 0 0 0 1px #d97706; }
+  .hm td { height: 29px; }
+  .hm td.cell { cursor: pointer; text-align: center; font-size: 12px; border: 1px solid #fff; }
+  .hm td.cell:hover { outline: 2px solid #94a3b8; outline-offset: -2px; }
+  .hm td.sel { outline: 2px solid #0f172a; outline-offset: -2px; font-weight: 700; }
+  .hm td.yr { cursor: pointer; }
+  .hm td.yr:hover { color: #1d4ed8; text-decoration: underline; }
+  .spinner { width: 18px; height: 18px; border: 3px solid #cbd5e1; border-top-color: #1d4ed8; border-radius: 50%; animation: spin .75s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .drawer-backdrop { background: rgba(15, 23, 42, .35); }
+</style>
+</head>
+<body>
+
+<!-- ===== モック検証用ツールバー（アプリ本体ではない） ===== -->
+<div id="mockbar" class="sticky top-0 z-50 bg-slate-900 text-slate-200 text-xs border-b border-slate-700">
+  <div class="max-w-[1280px] mx-auto px-5 py-1.5 flex items-center gap-2.5 flex-wrap">
+    <span class="bg-amber-400 text-slate-900 font-bold px-2 py-0.5 rounded">MOCK</span>
+    <span class="text-slate-400">UIステート:</span>
+    <div id="stateButtons" class="flex gap-1.5 flex-wrap"></div>
+    <label class="flex items-center gap-1 ml-2 text-slate-300 cursor-pointer" title="Loading / Error 時に直前の結果を保持するか">
+      <input type="checkbox" id="keepPrior" checked class="accent-amber-400"> 直前の結果あり（Loading/Error）
+    </label>
+    <span class="ml-auto text-slate-400 hidden xl:inline">※全て合成ダミーデータ（実データ非使用）</span>
+  </div>
+</div>
+
+<!-- ===== アプリ本体ヘッダー ===== -->
+<header class="bg-white border-b border-slate-200">
+  <div class="max-w-[1280px] mx-auto px-5 py-2.5 flex items-center justify-between gap-4">
+    <div class="flex items-baseline gap-3">
+      <h1 class="text-[17px] font-bold tracking-tight text-slate-900">太陽光発電 異常検知モニター</h1>
+      <p class="text-xs text-slate-500">天候を加味した発電効率から、確認すべき異常期間を自動で特定する</p>
+    </div>
+    <div class="flex items-center gap-2">
+      <div class="relative">
+        <button id="btnHelp" class="px-2.5 py-1 text-xs text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md flex items-center gap-1">
+          <span>?</span><span>使い方</span>
+        </button>
+        <div id="helpPopover" class="hidden absolute right-0 top-9 z-40 w-[460px] bg-white border border-slate-200 rounded-lg shadow-lg p-4 text-xs text-slate-600 space-y-2">
+          <div class="flex justify-between items-center border-b border-slate-100 pb-1.5">
+            <span class="font-semibold text-slate-800">使い方（CSV の入手と読み込み）</span>
+            <button id="btnHelpClose" class="text-slate-400 hover:text-slate-700 text-sm">×</button>
+          </div>
+          <ol class="list-decimal ml-4 space-y-1 leading-relaxed">
+            <li>スマホアプリから年ごとの<b>発電量 CSV</b>（<code class="bg-slate-100 px-1 rounded">dataOutput_YYYY.csv</code>・UTF-8）を出力します。</li>
+            <li>気象庁サイトから横浜地方気象台の<b>日別気象 CSV</b>（<code class="bg-slate-100 px-1 rounded">data_YYYY.csv</code>・CP932）を取得します。</li>
+            <li>読み込みバーの <b>①発電量</b>・<b>②気象データ</b> それぞれへドラッグ＆ドロップ、またはフォルダ選択で読み込みます。</li>
+            <li>データは保存されません。発電量 CSV のみでも「月次経年比較」タブは利用できます。</li>
+          </ol>
+        </div>
+      </div>
+      <button id="btnSettings" class="px-2.5 py-1 text-xs text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-md flex items-center gap-1" title="詳細設定（裏画面：設備定数・検知パラメータ）">
+        <span>⚙</span><span>詳細設定</span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main class="max-w-[1280px] mx-auto px-5 py-3.5 space-y-3.5">
+
+  <!-- ===== [A] データ読み込みバー ===== -->
+  <section id="areaA" class="bg-white border border-slate-200 rounded-lg p-3">
+    <div id="loadingRow" class="hidden mb-2.5 px-3 py-2 bg-blue-50 border border-blue-200 rounded-md flex items-center gap-2.5 text-xs text-blue-800">
+      <div class="spinner"></div>
+      <span id="loadingMsg" class="font-medium">CSV 結合・理論発電量算出・異常検知を実行しています…</span>
+    </div>
+
+    <div id="errorBox" class="hidden mb-2.5 border border-red-300 bg-red-50 rounded-md p-3 text-xs">
+      <div class="flex justify-between items-start gap-2">
+        <div>
+          <p class="font-bold text-red-800">読み込みに失敗しました（有効なデータが 0 件です）</p>
+          <p class="text-red-700 mt-0.5"><span id="errKeepText">直前の正常な表示を維持しています。</span>原因を確認して正しい CSV を渡し直してください。</p>
+        </div>
+        <button id="btnErrClose" class="text-red-700 hover:bg-red-100 rounded px-2 py-0.5 text-base leading-none" aria-label="閉じる">×</button>
+      </div>
+      <table class="w-full mt-2 bg-white border border-red-200 text-[11px]">
+        <thead class="bg-red-100 text-red-900">
+          <tr><th class="text-left p-1.5 w-44">ファイル</th><th class="text-left p-1.5">原因</th><th class="text-left p-1.5">対処</th></tr>
+        </thead>
+        <tbody id="errRows"></tbody>
+      </table>
+    </div>
+
+    <!-- 2スロット読み込み口 (DP-2: B 確定) -->
+    <div id="slotGrid" class="grid grid-cols-2 gap-3">
+      <div id="slotPower" class="border border-dashed border-slate-300 rounded-md bg-slate-50 hover:bg-blue-50/60 hover:border-blue-400 transition cursor-pointer px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-800 text-white">① 発電量 CSV</span>
+            <span id="powerStatus" class="text-xs font-semibold text-slate-700 truncate"></span>
+          </div>
+          <p id="powerSub" class="text-[11px] text-slate-500 mt-0.5 truncate"></p>
+        </div>
+        <button class="shrink-0 text-xs font-medium text-blue-700 hover:text-blue-900 bg-white border border-slate-300 hover:border-blue-400 rounded px-2.5 py-1">フォルダ選択</button>
+      </div>
+
+      <div id="slotWeather" class="border border-dashed border-slate-300 rounded-md bg-slate-50 hover:bg-blue-50/60 hover:border-blue-400 transition cursor-pointer px-3.5 py-2.5 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-bold px-1.5 py-0.5 rounded bg-slate-700 text-white">② 気象データ CSV</span>
+            <span id="weatherStatus" class="text-xs font-semibold text-slate-700 truncate"></span>
+          </div>
+          <p id="weatherSub" class="text-[11px] text-slate-500 mt-0.5 truncate"></p>
+        </div>
+        <button class="shrink-0 text-xs font-medium text-blue-700 hover:text-blue-900 bg-white border border-slate-300 hover:border-blue-400 rounded px-2.5 py-1">フォルダ選択</button>
+      </div>
+    </div>
+
+    <div id="emptyGuide" class="hidden mt-3 bg-slate-50 border border-slate-200 rounded-md p-3.5 text-xs text-slate-600">
+      <p class="font-semibold text-slate-800 mb-1.5">はじめての方へ（データ読み込み手順）</p>
+      <div class="grid grid-cols-3 gap-4">
+        <div><span class="font-bold text-slate-800">1. 発電量 CSV を準備</span><p class="mt-0.5 text-slate-500">スマホアプリから年別 <code class="bg-white px-1 rounded border border-slate-200">dataOutput_YYYY.csv</code> を出力。</p></div>
+        <div><span class="font-bold text-slate-800">2. 気象データ CSV を準備</span><p class="mt-0.5 text-slate-500">気象庁から横浜地方気象台の日別 <code class="bg-white px-1 rounded border border-slate-200">data_YYYY.csv</code> を取得。</p></div>
+        <div><span class="font-bold text-slate-800">3. 上の 2 枠へ投入</span><p class="mt-0.5 text-slate-500">各枠をクリック（モック疑似読込）または D&amp;D。発電量のみでも月次比較は利用できます。</p></div>
+      </div>
+    </div>
+
+    <div id="warnBanner" class="hidden mt-2.5 border border-amber-400 bg-amber-50 rounded-md p-2.5 text-xs">
+      <div class="flex items-center gap-2 font-bold text-amber-900">
+        <span>⚠</span>
+        <span id="warnHeadline">1 件のファイルを除外して表示しています（結果に欠けがあります）</span>
+      </div>
+      <table class="w-full mt-1.5 bg-white border border-amber-200 text-[11px]">
+        <thead class="bg-amber-100 text-amber-900">
+          <tr><th class="text-left p-1.5 w-44">除外ファイル</th><th class="text-left p-1.5">原因</th><th class="text-left p-1.5">対処</th></tr>
+        </thead>
+        <tbody id="warnRows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ===== Empty プレースホルダ ===== -->
+  <section id="emptyPlaceholder" class="hidden bg-white border border-dashed border-slate-300 rounded-lg py-16 text-center">
+    <p class="text-sm font-medium text-slate-500">上の読み込みバーから発電量 CSV・気象データ CSV を読み込むと、異常モニタリングが表示されます。</p>
+    <p class="text-xs text-slate-400 mt-1">モック検証：上の「フォルダ選択」ボタン、または最上部の「Ready（通常）」ボタンをクリックしてください。</p>
+  </section>
+
+  <!-- ===== Loading スケルトン ===== -->
+  <section id="skeletonBox" class="hidden space-y-3 animate-pulse">
+    <div class="grid grid-cols-4 gap-3">
+      <div class="h-16 bg-white border border-slate-200 rounded-lg"></div>
+      <div class="h-16 bg-white border border-slate-200 rounded-lg"></div>
+      <div class="h-16 bg-white border border-slate-200 rounded-lg"></div>
+      <div class="h-16 bg-white border border-slate-200 rounded-lg"></div>
+    </div>
+    <div class="grid grid-cols-[350px_1fr] gap-3">
+      <div class="h-[400px] bg-white border border-slate-200 rounded-lg"></div>
+      <div class="h-[400px] bg-white border border-slate-200 rounded-lg"></div>
+    </div>
+  </section>
+
+  <!-- ===== メイン結果コンテンツ ===== -->
+  <div id="mainContent" class="space-y-3.5">
+
+    <!-- 2ビュー切替タブ -->
+    <div class="border-b border-slate-200 flex items-center justify-between">
+      <div class="flex gap-1" role="tablist">
+        <button id="mainTabAnomaly" class="main-tab active" data-view="anomaly">
+          異常モニタリング
+          <span id="anomalyTabBadge" class="ml-1.5 text-[11px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold num"></span>
+        </button>
+        <button id="mainTabMonthly" class="main-tab" data-view="monthly">
+          月次経年比較<span class="ml-1.5 text-[11px] font-normal text-slate-400">（既存ベース機能）</span>
+        </button>
+      </div>
+      <div id="customParamPill" class="hidden text-[11px] px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-medium">
+        カスタム設定で再計算済み（⚙詳細設定でリセット可）
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- ビュー 1：異常モニタリング（主役）                                -->
+    <!-- ================================================================ -->
+    <div id="viewAnomaly" class="space-y-3.5">
+
+      <!-- 気象データ未投入時の案内（DP-1） -->
+      <div id="weatherNeededBox" class="hidden bg-white border border-slate-200 rounded-lg py-12 px-6 text-center space-y-3">
+        <p class="text-base font-semibold text-slate-800">異常モニタリングには気象データ CSV が必要です</p>
+        <p class="text-xs text-slate-500 max-w-lg mx-auto leading-relaxed">
+          現在、発電量 CSV のみ読み込まれています。「月次経年比較」タブはそのままご利用いただけます。<br>
+          天候を加味した発電効率と異常検知を行うには、上の <b>② 気象データ CSV</b> スロットへ気象庁 CSV を追加してください。
+        </p>
+        <button id="btnAddWeatherMock" class="mt-2 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-md">
+          気象データ CSV を追加読み込みする（モック実行）
+        </button>
+      </div>
+
+      <!-- 異常モニタリング本体 -->
+      <div id="anomalyBody" class="space-y-3.5">
+
+        <!-- [B1] 設備健全性サマリー -->
+        <section class="grid grid-cols-4 gap-3">
+          <div id="kpiStatusCard" class="rounded-lg border p-3 flex flex-col justify-between">
+            <span class="text-[11px] font-medium opacity-80">現在の状態</span>
+            <div class="flex items-center gap-2 mt-1">
+              <span id="kpiStatusDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+              <span id="kpiStatusText" class="text-sm font-bold leading-snug"></span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 p-3 flex flex-col justify-between">
+            <span class="text-[11px] font-medium text-slate-500">異常検知件数（低下側）</span>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span id="kpiAlarmTotal" class="text-xl font-bold num text-red-600"></span>
+              <span id="kpiAlarmBreakdown" class="text-[11px] text-slate-500 num"></span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 p-3 flex flex-col justify-between">
+            <span class="text-[11px] font-medium text-slate-500">最新週の発電効率（季節基準比）</span>
+            <div class="mt-1 flex items-baseline gap-2">
+              <span id="kpiLatestEff" class="text-xl font-bold num text-slate-800"></span>
+              <span id="kpiLatestDiff" class="text-xs font-semibold num"></span>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-lg border border-slate-200 p-3 flex flex-col justify-between">
+            <span class="text-[11px] font-medium text-slate-500">監視対象期間（完全週）</span>
+            <div class="mt-1">
+              <div id="kpiPeriod" class="text-sm font-bold num text-slate-800"></div>
+              <div id="kpiWeeks" class="text-[11px] text-slate-500 num mt-0.5"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 中段：[B2] イベント一覧（左） ＋ [C] 全体俯瞰タイムライン（右） -->
+        <section class="grid grid-cols-[350px_1fr] gap-3.5 items-stretch">
+
+          <!-- [B2] 要確認の検知一覧（新しい順・時間順統一） -->
+          <div class="bg-white border border-slate-200 rounded-lg p-3 flex flex-col h-[448px]">
+            <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-100">
+              <div>
+                <h2 class="text-sm font-bold text-slate-800">要確認の検知一覧 <span class="text-[10px] font-normal text-slate-400">新しい順</span></h2>
+                <p class="text-[11px] text-slate-500">選択すると下に 52 週詳細診断を表示</p>
+              </div>
+              <div class="seg flex shrink-0" id="evListFilter">
+                <button class="on" data-filter="down">低下のみ</button>
+                <button data-filter="all">すべて</button>
+              </div>
+            </div>
+            <div id="eventList" class="mt-2.5 space-y-2 overflow-y-auto pr-1 flex-1"></div>
+          </div>
+
+          <!-- [C] 週次発電効率 全体俯瞰タイムライン -->
+          <div class="bg-white border border-slate-200 rounded-lg p-3 flex flex-col h-[448px]">
+            <div class="flex items-center justify-between gap-2 flex-wrap pb-2 border-b border-slate-100">
+              <div class="flex items-baseline gap-2">
+                <h2 class="text-sm font-bold text-slate-800">週次発電効率 全体推移</h2>
+                <span id="cUnitLabel" class="text-[11px] text-slate-500"></span>
+              </div>
+              <!-- [Should] 表示切替コントロール -->
+              <div class="flex items-center gap-2.5 flex-wrap text-[11px]">
+                <div class="seg flex" id="metricSwitch">
+                  <button class="on" data-metric="raw">未調整効率</button>
+                  <button data-metric="sa">季節調整後</button>
+                </div>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer" title="効率がプラス側へ外れた区間（青）を表示">
+                  <input type="checkbox" id="chkShowUp" class="accent-blue-600"> 上振れ
+                </label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer" title="異常アラート未満の軽微な変化（予兆・上下両対応）を表示">
+                  <input type="checkbox" id="chkShowWarn" class="accent-amber-600"> 注意レベル（軽微な変化）
+                </label>
+                <span class="text-slate-300">|</span>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer"><input type="checkbox" class="chk-type accent-slate-700" value="spike" checked> 突発値</label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer"><input type="checkbox" class="chk-type accent-slate-700" value="drift" checked> 傾向ずれ</label>
+                <label class="flex items-center gap-1 text-slate-600 cursor-pointer"><input type="checkbox" class="chk-type accent-slate-700" value="shift" checked> 水準変化</label>
+              </div>
+            </div>
+
+            <!-- 色の凡例（赤・黄・青の意味を一目で明示） -->
+            <div class="flex items-center gap-4 pt-1.5 text-[10px] text-slate-500 flex-wrap">
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-xs bg-red-600"></span>異常（低下・優先確認）</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-xs bg-amber-500"></span>注意レベル（軽微な変化・上下両対応）</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-2.5 h-2.5 rounded-xs bg-blue-600"></span>上振れ（プラス方向）</span>
+              <span class="flex items-center gap-1"><span class="inline-block w-4 border-t border-dashed border-slate-400"></span>季節基準線</span>
+            </div>
+
+            <!-- ECharts 2段連動コンテナ -->
+            <div id="chartOverview" class="w-full flex-1 min-h-0"></div>
+
+            <!-- 下部：読み方ガイド & 除外データ注記 -->
+            <div class="mt-1 pt-1.5 border-t border-slate-100 flex items-start gap-5 text-[11px] text-slate-600 flex-wrap">
+              <details class="group">
+                <summary class="cursor-pointer hover:text-slate-900 font-medium">読み方ガイド（3種別・色の意味）</summary>
+                <div class="mt-1.5 p-2.5 bg-slate-50 border border-slate-200 rounded text-[11px] space-y-1 max-w-2xl">
+                  <p><b class="text-slate-800">▲ 単発の突発値</b>：その 1 週だけ基準から大きく外れた単発の値。他分析を歪めないよう自動除外して評価します。<span class="text-slate-400">（逐次 T²・母数保護）</span></p>
+                  <p><b class="text-slate-800">■ 長期傾向のずれ</b>：全期間の基準に対し、直近数週間の傾向が継続的にずれている状態です。<span class="text-slate-400">（SS-EWMA 平均）</span></p>
+                  <p><b class="text-slate-800">◆ 直近 1 年の水準変化</b>：直近 1 年（52 週）の中で、ある時期（変化点）を境に平均水準が段差状に変わった状態です。<span class="text-slate-400">（52 週窓 CPD 平均）</span></p>
+                  <p class="pt-1 border-t border-slate-200 text-slate-500"><b>色の違い</b>：赤＝明確な効率低下（α=0.005 しきい値超過）、黄＝注意レベル（α=0.05 しきい値超過の軽微な変化・上下両対応）、青＝プラス側への上振れ。</p>
+                </div>
+              </details>
+              <details>
+                <summary class="cursor-pointer hover:text-slate-900">除外データ注記（不完全週 <span id="exclWeekCnt" class="num font-semibold"></span> 週・欠損日 <span id="exclDayCnt" class="num font-semibold"></span> 日）</summary>
+                <p class="mt-1 text-slate-500">24時間揃わない日や、月曜起算で完全 7 日間に満たない週は、誤検知防止のため週次発電効率の集計から除外しています。</p>
+              </details>
+            </div>
+          </div>
+        </section>
+
+        <!-- 判断上の注意書き (CR-10) -->
+        <p class="text-xs text-slate-600 bg-slate-100/80 border border-slate-200 rounded-md px-3.5 py-2">
+          <b>判断上の注意：</b>異常検知は「確認すべき期間の自動提案」です。積雪・パネル汚れ・近隣の影・横浜地方気象台との局所的な天候差も含み得るため、修理要否は詳細診断と現地状況を踏まえて判断してください。
+        </p>
+
+        <!-- [D] イベント詳細診断（52週ズーム：選択時に展開） -->
+        <section id="areaD" class="hidden bg-white border-2 border-slate-300 rounded-lg p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-3 flex-wrap border-b border-slate-200 pb-2.5">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <span id="dBadge" class="text-xs font-bold px-2 py-0.5 rounded"></span>
+              <h3 id="dTitle" class="text-base font-bold text-slate-900"></h3>
+              <span id="dMeta" class="text-xs text-slate-500 num"></span>
+            </div>
+            <div class="flex items-center gap-1.5 text-xs">
+              <button id="btnPrevEv" class="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-50 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed" title="時間軸で1つ古い検知区間へ移動">◀ 前の検知</button>
+              <button id="btnNextEv" class="px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-50 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed" title="時間軸で1つ新しい検知区間へ移動">次の検知 ▶</button>
+              <button id="btnCloseD" class="ml-1 px-2.5 py-1 border border-slate-300 rounded hover:bg-slate-100 text-slate-700 font-medium">× 閉じる</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-[1fr_340px] gap-4">
+            <!-- 左：52週ズームグラフ -->
+            <div class="flex flex-col">
+              <div class="flex items-center justify-between gap-2 mb-1.5 text-xs flex-wrap">
+                <div class="flex items-center gap-2">
+                  <div class="seg flex" id="zoomMetricSwitch">
+                    <button class="on" data-zm="sa">季節調整後（水平 2 水準・既定）</button>
+                    <button data-zm="raw">未調整（季節復元 2 水準）</button>
+                  </div>
+                  <span id="zoomSeriesNote" class="text-[11px] text-slate-400"></span>
+                </div>
+                <label class="flex items-center gap-1.5 text-slate-600 cursor-pointer">
+                  <input type="checkbox" id="chkZoomKwh" class="accent-slate-700"> 週次実発電量（kWh/週）を重ねて表示
+                </label>
+              </div>
+              <div id="chartDetail" class="w-full h-[315px] border border-slate-100 rounded"></div>
+            </div>
+
+            <!-- 右：定量影響＆3種別合流サマリー -->
+            <div class="space-y-3 flex flex-col">
+              <div class="border border-slate-200 rounded-md p-3 bg-slate-50/70">
+                <p class="text-xs font-bold text-slate-700 mb-2">検知区間の定量影響</p>
+                <dl class="grid grid-cols-2 gap-y-1.5 text-xs">
+                  <dt class="text-slate-500">実発電量 合計</dt><dd id="dActualKwh" class="text-right font-semibold num text-slate-800"></dd>
+                  <dt class="text-slate-500">期待発電量 合計</dt><dd id="dExpKwh" class="text-right font-semibold num text-slate-800"></dd>
+                  <dt class="text-slate-500">差分（ロス目安）</dt><dd id="dDiffKwh" class="text-right font-bold num"></dd>
+                  <dt class="text-slate-500">平均効率の変化</dt><dd id="dEffChange" class="text-right font-bold num"></dd>
+                </dl>
+                <details class="mt-2 pt-1.5 border-t border-slate-200/80">
+                  <summary class="cursor-pointer text-[11px] text-slate-500 hover:text-slate-800">各指標の計算定義を見る</summary>
+                  <ul class="mt-1.5 space-y-1 text-[11px] text-slate-500 leading-relaxed">
+                    <li><b>実発電量 合計</b>：検知区間内の週次実発電量の合計（kWh）</li>
+                    <li><b>期待発電量 合計</b>：検知区間内の「気象理論発電量 × 季節復元基準効率」の合計（kWh）</li>
+                    <li><b>差分（ロス目安）</b>：実発電量 合計 − 期待発電量 合計（kWh）</li>
+                    <li><b>平均効率の変化</b>：検知区間内の「季節復元基準効率の平均 → 実測効率の平均」とその差（pt）</li>
+                  </ul>
+                </details>
+              </div>
+
+              <div class="border border-slate-200 rounded-md p-3 space-y-2 text-xs">
+                <p class="font-bold text-slate-700">この期間に合流している検知結果</p>
+                <ul id="dOverlapList" class="space-y-1 text-slate-600"></ul>
+                <details class="pt-1 border-t border-slate-100">
+                  <summary class="cursor-pointer text-[11px] text-slate-500 hover:text-slate-800">統計的根拠・専門指標を見る</summary>
+                  <p id="dTechNote" class="mt-1 text-[11px] text-slate-500 leading-relaxed"></p>
+                </details>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </div>
+    </div>
+
+    <!-- ================================================================ -->
+    <!-- ビュー 2：[E] 月次経年比較（既存ベース機能を忠実継承）            -->
+    <!-- ================================================================ -->
+    <div id="viewMonthly" class="hidden space-y-3.5">
+      <section class="bg-white border border-slate-200 rounded-lg p-4">
+        <div class="flex items-baseline justify-between">
+          <h2 class="text-base font-semibold text-slate-800">月次比較 <span class="text-xs font-normal text-slate-500 ml-1">過去の同じ月と比べて、落ちていないか（単位：kWh／月合計）</span></h2>
+          <span class="text-xs text-slate-400">左列の「年」クリックで(a)の強調年を切替 ／ セルクリックで「日次の詳細」へ連動</span>
+        </div>
+        <div class="grid grid-cols-[45fr_55fr] gap-5 mt-3">
+          <div>
+            <p class="text-xs font-semibold text-slate-600 mb-1">(a) 同月の基準レンジと各年の位置</p>
+            <div id="chartMonthlyA" class="w-full h-[300px]"></div>
+          </div>
+          <div>
+            <p class="text-xs font-semibold text-slate-600 mb-1">(b) 年×月の値（セル＝kWh、色＝同月の基準中央値との差）</p>
+            <div id="monthlyHeatmap"></div>
+            <div class="flex items-center gap-2 mt-2 text-[11px] text-slate-500">
+              <span>基準より低い</span>
+              <span class="inline-block w-40 h-2.5 rounded" style="background:linear-gradient(90deg,rgb(213,94,0),#fff,rgb(0,114,178))"></span>
+              <span>高い</span>
+              <span class="ml-1">（−20%以下 ⇔ +20%以上で飽和）</span>
+              <span class="ml-auto flex items-center gap-1"><span class="inline-block w-4 h-3 hatch border border-slate-300"></span>年比較から除外</span>
+            </div>
+          </div>
+        </div>
+        <p class="mt-3 text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded px-3 py-2">
+          天候の影響で年ごとの発電量は変動します。1年の増減ではなく、複数年にわたる継続的な低下傾向に注目してください（天候補正した評価は「異常モニタリング」タブで確認）。
+        </p>
+      </section>
+
+      <section class="bg-white border border-slate-200 rounded-lg">
+        <div class="flex border-b border-slate-200 px-3">
+          <button class="sub-tab active" data-sub="series">全期間の推移</button>
+          <button class="sub-tab" data-sub="daily"><span id="dailySubLbl">日次の詳細</span><span class="ml-1 text-[10px] bg-slate-100 text-slate-500 rounded px-1">Should</span></button>
+          <button class="sub-tab" data-sub="table">年別数値<span class="ml-1 text-[10px] bg-slate-100 text-slate-500 rounded px-1">Should</span></button>
+        </div>
+        <div class="p-4">
+          <div id="subSeries">
+            <p class="text-xs font-semibold text-slate-600 mb-1">全期間の連続時系列 — 月次発電量（左軸・細線、kWh/月）と 直近12か月合計（右軸・太線、kWh/年）</p>
+            <div id="chartMonthlySeries" class="w-full h-[290px]"></div>
+          </div>
+          <div id="subDaily" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 id="dailyHeader" class="text-sm font-semibold text-slate-800"></h3>
+              <div class="flex gap-1.5 text-xs">
+                <button id="btnPrevMonth" class="border border-slate-300 rounded px-2.5 py-1 hover:bg-slate-100">&lt; 前月</button>
+                <button id="btnNextMonth" class="border border-slate-300 rounded px-2.5 py-1 hover:bg-slate-100">翌月 &gt;</button>
+                <button id="btnClearMonth" class="border border-slate-300 rounded px-2.5 py-1 hover:bg-slate-100">選択解除（全期間に戻る）</button>
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-5">
+              <div>
+                <p class="text-xs font-semibold text-slate-600 mb-1">日別発電量（kWh/日。濃い棒＝上位 5 日）</p>
+                <div id="chartDaily" class="w-full h-[250px]"></div>
+              </div>
+              <div>
+                <p id="top5ChartTitle" class="text-xs font-semibold text-slate-600 mb-1"></p>
+                <div id="chartTop5" class="w-full h-[250px]"></div>
+              </div>
+            </div>
+            <p class="text-xs text-slate-600 bg-slate-50 border border-slate-200 rounded px-3 py-1.5">補助指標は天候ノイズを緩和しますが、劣化と完全には区別できません。</p>
+          </div>
+          <div id="subTable" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-semibold text-slate-600">年別・月別の数値</p>
+              <div class="seg flex" id="annualModeSeg">
+                <button class="on" data-am="kwh">発電量 kWh</button>
+                <button data-am="yoy">前年同月比 %</button>
+              </div>
+            </div>
+            <div class="overflow-x-auto"><table id="annualTable" class="w-full text-xs border-collapse num"></table></div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+  </div>
+</main>
+
+<!-- ===== [F] 詳細設定パネル（裏画面・右ドロワー [Should]） ===== -->
+<div id="settingsDrawer" class="hidden fixed inset-0 z-50 flex justify-end drawer-backdrop">
+  <div class="w-[460px] max-w-full bg-white h-full shadow-2xl flex flex-col border-l border-slate-200">
+    <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+      <div>
+        <h2 class="text-sm font-bold text-slate-900">詳細設定（計算前提・パラメータ）</h2>
+        <p class="text-[11px] text-slate-500">通常は既定値（自宅設備・検証済み設定）のまま利用できます</p>
+      </div>
+      <button id="btnSettingsClose" class="text-slate-500 hover:text-slate-900 text-lg px-2">×</button>
+    </div>
+
+    <div class="p-5 space-y-5 overflow-y-auto flex-1 text-xs">
+      <div class="space-y-3">
+        <h3 class="font-bold text-slate-800 border-b border-slate-200 pb-1">1. 設備・気象モデル定数</h3>
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">アレイ定格容量 [kW]</span>
+            <input id="cfgKw" type="number" step="0.01" value="4.41" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
+          </label>
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">屋根勾配（寸 / 10）</span>
+            <input id="cfgSlope" type="number" step="0.1" value="1.5" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
+          </label>
+          <label class="flex flex-col col-span-2">
+            <span class="text-slate-600 font-medium">設置場所（参照気象台）の北緯 [度]</span>
+            <span class="text-[10px] text-slate-400">理論日射量（太陽高度）の計算に使用。既定は横浜地方気象台（35°26.3' = 35.438°）</span>
+            <input id="cfgLat" type="number" step="0.001" value="35.438" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
+          </label>
+          <label class="flex flex-col col-span-2">
+            <span class="text-slate-600 font-medium">季節調整の基準期間（Phase I）</span>
+            <input id="cfgPhase1" type="text" value="2019–2021" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <h3 class="font-bold text-slate-800 border-b border-slate-200 pb-1">2. 異常検知パラメータ（統計手法）</h3>
+        <div class="grid grid-cols-2 gap-3 items-end">
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">異常アラート有意水準 α</span>
+            <select id="cfgAlphaAlarm" class="mt-1 h-8 w-full border border-slate-300 rounded px-2 num bg-white">
+              <option value="0.005" selected>0.005（既定・ARL0=200週）</option>
+              <option value="0.01">0.010（やや敏感）</option>
+              <option value="0.002">0.002（厳格）</option>
+            </select>
+          </label>
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">注意レベル有意水準 α</span>
+            <select id="cfgAlphaWarn" class="mt-1 h-8 w-full border border-slate-300 rounded px-2 num bg-white">
+              <option value="0.05" selected>0.05（既定・ARL0=20週）</option>
+              <option value="0.10">0.10</option>
+            </select>
+          </label>
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">平滑化係数 λ（SS-EWMA）</span>
+            <input id="cfgLambda" type="number" step="0.05" min="0.05" max="0.5" value="0.10" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
+          </label>
+          <label class="flex flex-col">
+            <span class="text-slate-600 font-medium">監視窓幅（CPD）</span>
+            <select id="cfgWindow" class="mt-1 h-8 w-full border border-slate-300 rounded px-2 num bg-white">
+              <option value="52" selected>52 週（1年・既定）</option>
+              <option value="39">39 週（9か月）</option>
+              <option value="26">26 週（半年）</option>
+            </select>
+          </label>
+        </div>
+        <p class="text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded p-2">
+          既定値では事前較正済みテーブルを使用して高速・決定的に計算します。窓幅・α を変更すると再較正のうえ再計算されます。
+        </p>
+      </div>
+    </div>
+
+    <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+      <button id="btnResetCfg" class="px-3 py-1.5 text-xs border border-slate-300 bg-white hover:bg-slate-100 rounded text-slate-700">既定値に戻す</button>
+      <button id="btnApplyCfg" class="px-4 py-1.5 text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-white rounded">適用して再計算</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs px-4 py-2.5 rounded-md shadow-lg"></div>
+
+<script>
+// ============================================================================
+// 1. 合成ダミーデータ（MOCK_DATA：実データ非使用）
+// ============================================================================
+const COLOR_MONTHLY = { accent: "#1d4ed8", ink: "#0f172a", gray: "#94a3b8", band: "#e2e8f0", median: "#64748b", low: [213, 94, 0], high: [0, 114, 178] };
+
+function mulberry32(seed) {
+  return function() {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function buildMockData() {
+  const rand = mulberry32(20270101);
+  const randn = () => {
+    const u = Math.max(1e-9, rand()), v = rand();
+    return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+  };
+
+  // --- 週次時系列（2019-01-03 〜 2026-11-19：全 412 週） ---
+  const weekly = [];
+  const startDate = new Date("2019-01-03T00:00:00");
+  const totalWeeks = 412;
+
+  for (let i = 0; i < totalWeeks; i++) {
+    const d = new Date(startDate.getTime() + i * 7 * 86400000);
+    const iso = d.toISOString().slice(0, 10);
+    const doy = Math.floor((d - new Date(d.getFullYear(), 0, 1)) / 86400000) + 1;
+    const u = (doy - 0.5) / 365;
+    const seasonalFactor = Math.exp(
+      -0.042 * Math.cos(2 * Math.PI * u) + 0.018 * Math.sin(2 * Math.PI * u)
+      - 0.016 * Math.cos(4 * Math.PI * u) - 0.006 * Math.sin(4 * Math.PI * u)
+    );
+    const baseEffSa = 82.0 - 0.0025 * i;
+    let shift = 0;
+
+    if (i >= 186 && i <= 192) shift += 2.9; // 2022年夏 注意レベル上振れ（上下両対応の検証用）
+    if (i >= 218 && i <= 236) shift -= 6.2; // 2023年春〜夏 低下
+    if (i >= 244 && i <= 253) shift += 4.3; // 2023年秋 上振れ
+    if (i >= 301 && i <= 309) shift -= 3.3; // 2024年秋 注意レベル低下
+    if (i >= 336 && i <= 360) shift -= 7.6; // 2025年夏〜秋 低下（主役）
+
+    let isSpike = false;
+    if (i === 158) { shift -= 21.5; isSpike = true; } // 2022-01
+    if (i === 265) { shift -= 24.0; isSpike = true; } // 2024-02
+    if (i === 345) { shift -= 18.5; isSpike = true; } // 2025-08
+
+    const noise = randn() * 1.65;
+    const ySa = Math.max(42, +(baseEffSa + shift + noise).toFixed(2));
+    const yRaw = +(ySa * seasonalFactor).toFixed(2);
+    const refSeasonal = +(81.8 * seasonalFactor).toFixed(2);
+    const refSa = 81.8;
+
+    const eHat = +(98 - 36 * Math.cos(2 * Math.PI * (u - 0.03)) + randn() * 9).toFixed(1);
+    const eActual = +(eHat * (yRaw / 100)).toFixed(1);
+    const eExp = +(eHat * (refSeasonal / 100)).toFixed(1);
+
+    weekly.push({
+      idx: i, date: iso, yRaw, ySa, refSeasonal, refSa,
+      eActual, eExp, diffKwh: +(eActual - eExp).toFixed(1),
+      diffPt: +(yRaw - refSeasonal).toFixed(1), isSpike
+    });
+  }
+
+  // --- 異常イベント一覧（すべて厳密に新しい順＝時間順でソート） ---
+  const events = [
+    {
+      id: "EV-1", type: "shift", typeLabel: "直近1年の水準変化", techName: "CPD 平均（52週窓）",
+      direction: "down", level: "alarm",
+      startIdx: 342, endIdx: 358, tauIdx: 336, windowStart: 307, windowEnd: 358,
+      overlaps: [
+        "水準変化：2025-06-11 頃から平均水準が一段低下",
+        "傾向ずれ：2025-07-02 〜 2025-10-29（18週継続）",
+        "突発値：2025-08-13 週に単発急落あり（基準計算から除外済み）"
+      ],
+      techNote: "52週スライディング窓の CPD 平均統計量（max √T²）が α=0.005 限界値 h_52（SMC 較正済み）を超過。推定変化点 τ̂ = 2025-06-11。単発外れ値（2025-08-13）は逐次 T²（母数保護）で除外済み。"
+    },
+    {
+      id: "EV-2", type: "drift", typeLabel: "長期傾向のずれ", techName: "SS-EWMA 平均（λ=0.10）",
+      direction: "down", level: "alarm",
+      startIdx: 339, endIdx: 356, tauIdx: -1, windowStart: 305, windowEnd: 356,
+      overlaps: [
+        "傾向ずれ：2025-07-02 〜 2025-10-29（18週継続）",
+        "水準変化：同期間に 2025-06-11 を変化点とする水準低下を検知"
+      ],
+      techNote: "SS-EWMA 平均統計量（λ=0.10）が下側限界値 -0.5608（α=0.005）を連続超過。同一方向・ギャップ 2 週以内を 1 イベントに集約。"
+    },
+    {
+      id: "EV-3", type: "spike", typeLabel: "単発の突発値", techName: "逐次 T²（母数保護）",
+      direction: "down", level: "alarm",
+      startIdx: 345, endIdx: 345, tauIdx: -1, windowStart: 307, windowEnd: 358,
+      overlaps: [
+        "突発値：2025-08-13 週のみ極端な低下（他手法の基準更新から除外）",
+        "背景：同期間は水準変化・傾向ずれの低下区間内"
+      ],
+      techNote: "逐次 T² 統計量が F(1, k-1; 0.995) を超過。母数保護モードにより当該 1 点を Welford 平均・分散および後段 SS-EWMA・CPD の更新から除外。"
+    },
+    {
+      id: "EV-8", type: "drift", typeLabel: "長期傾向のずれ", techName: "SS-EWMA 平均（λ=0.10）",
+      direction: "down", level: "warn",
+      startIdx: 303, endIdx: 309, tauIdx: -1, windowStart: 260, windowEnd: 311,
+      overlaps: [
+        "注意レベル：2024-10-23 〜 2024-12-04（7週・軽微な低下）"
+      ],
+      techNote: "SS-EWMA 平均統計量が注意レベル -0.3063（α=0.05）を超過したが、異常アラート -0.5608（α=0.005）には達せず。"
+    },
+    {
+      id: "EV-4", type: "spike", typeLabel: "単発の突発値", techName: "逐次 T²（母数保護）",
+      direction: "down", level: "alarm",
+      startIdx: 265, endIdx: 265, tauIdx: -1, windowStart: 225, windowEnd: 276,
+      overlaps: [
+        "突発値：2024-01-31 週のみ単発急落（翌週には通常水準へ復帰）",
+        "傾向ずれ・水準変化：いずれも発報なし（一過性の事象）"
+      ],
+      techNote: "逐次 T² 統計量が α=0.005 しきい値を超過。翌週以降は基準内のため一過性要因（積雪等）の可能性が高い。"
+    },
+    {
+      id: "EV-9", type: "shift", typeLabel: "直近1年の水準変化", techName: "CPD 平均（52週窓）",
+      direction: "up", level: "alarm",
+      startIdx: 245, endIdx: 253, tauIdx: 237, windowStart: 202, windowEnd: 253,
+      overlaps: [
+        "水準変化（上振れ）：2023-07-19 以降で平均水準がプラス側へシフト"
+      ],
+      techNote: "上側（プラス方向）の CPD 水準変化。局所的な晴天差やパネル清掃・影の解消、モデル誤差等で 100% 超となる場合も含む。"
+    },
+    {
+      id: "EV-5", type: "shift", typeLabel: "直近1年の水準変化", techName: "CPD 平均（52週窓）",
+      direction: "down", level: "alarm",
+      startIdx: 224, endIdx: 236, tauIdx: 218, windowStart: 185, windowEnd: 236,
+      overlaps: [
+        "水準変化：2023-03-08 頃を変化点として平均水準が低下",
+        "傾向ずれ：2023-04-05 〜 2023-07-12（15週継続）"
+      ],
+      techNote: "52週窓 CPD 平均統計量が α=0.005 限界値を超過。推定変化点 τ̂ = 2023-03-08。"
+    },
+    {
+      id: "EV-6", type: "drift", typeLabel: "長期傾向のずれ", techName: "SS-EWMA 平均（λ=0.10）",
+      direction: "down", level: "alarm",
+      startIdx: 222, endIdx: 236, tauIdx: -1, windowStart: 185, windowEnd: 236,
+      overlaps: [
+        "傾向ずれ：2023-04-05 〜 2023-07-12（15週継続）",
+        "水準変化：2023-03-08 を変化点とする水準低下と合流"
+      ],
+      techNote: "SS-EWMA 平均統計量が下側限界値 -0.5608（α=0.005）を超過。"
+    },
+    {
+      id: "EV-10", type: "drift", typeLabel: "長期傾向のずれ", techName: "SS-EWMA 平均（λ=0.10）",
+      direction: "up", level: "warn",
+      startIdx: 187, endIdx: 192, tauIdx: -1, windowStart: 155, windowEnd: 206,
+      overlaps: [
+        "注意レベル（上振れ）：2022-08-03 〜 2022-09-07（6週・軽微な上振れ）"
+      ],
+      techNote: "SS-EWMA 平均統計量が上側注意レベル +0.3063（α=0.05）を超過したが、異常アラート +0.5608（α=0.005）には達せず。"
+    },
+    {
+      id: "EV-7", type: "spike", typeLabel: "単発の突発値", techName: "逐次 T²（母数保護）",
+      direction: "down", level: "alarm",
+      startIdx: 158, endIdx: 158, tauIdx: -1, windowStart: 120, windowEnd: 171,
+      overlaps: [
+        "突発値：2022-01-12 週のみ単発急落",
+        "傾向ずれ・水準変化：発報なし"
+      ],
+      techNote: "逐次 T² 統計量が α=0.005 しきい値を超過。単発外れ値として母数保護除外。"
+    }
+  ];
+
+  // 厳密に時間順（終了日降順→開始日降順）で整列
+  events.sort((a, b) => (b.endIdx - a.endIdx) || (b.startIdx - a.startIdx));
+
+  events.forEach(ev => {
+    const slice = weekly.slice(ev.startIdx, ev.endIdx + 1);
+    ev.startDate = weekly[ev.startIdx].date;
+    ev.endDate = weekly[ev.endIdx].date;
+    ev.spanWeeks = ev.endIdx - ev.startIdx + 1;
+    ev.tauDate = ev.tauIdx >= 0 ? weekly[ev.tauIdx].date : null;
+    ev.actualKwh = +slice.reduce((s, r) => s + r.eActual, 0).toFixed(1);
+    ev.expKwh = +slice.reduce((s, r) => s + r.eExp, 0).toFixed(1);
+    ev.diffKwh = +(ev.actualKwh - ev.expKwh).toFixed(1);
+    ev.avgDiffPt = +(slice.reduce((s, r) => s + r.diffPt, 0) / slice.length).toFixed(1);
+    ev.avgEff = +(slice.reduce((s, r) => s + r.yRaw, 0) / slice.length).toFixed(1);
+    ev.avgRef = +(slice.reduce((s, r) => s + r.refSeasonal, 0) / slice.length).toFixed(1);
+
+    // 統計的根拠メッセージはデータから分かる事実のみを手法別に統一フォーマットで生成
+    const dirTxt = ev.direction === "down" ? "下側" : "上側";
+    const alphaTxt = ev.level === "warn" ? "α = 0.05（注意レベル）" : "α = 0.005（異常アラート）";
+    if (ev.type === "spike") {
+      ev.techNote = `手法：逐次 T²（母数保護モード）｜ 判定：${dirTxt}・${alphaTxt} の F 分布しきい値を超過。当該 1 週は後続の基準統計量および他手法の更新から除外済み。`;
+    } else if (ev.type === "drift") {
+      const lim = ev.level === "warn" ? "±0.3063" : "±0.5608";
+      ev.techNote = `手法：SS-EWMA 平均（λ = 0.10）｜ 判定：${dirTxt}・${alphaTxt} の静的限界値（${lim}）を超過。同一方向・ギャップ 2 週以内を 1 区間として集約（継続 ${ev.spanWeeks} 週）。`;
+    } else {
+      ev.techNote = `手法：CPD 平均（52 週スライディング窓）｜ 判定：${dirTxt}・${alphaTxt} の動的限界値 h_52（SMC 較正済み）を超過。推定変化点 τ̂ = ${ev.tauDate}。`;
+    }
+  });
+
+  // --- 既存ベース機能用：月次データ（2018-10 〜 2026-11） ---
+  const monthBase = [345, 415, 510, 580, 595, 520, 540, 565, 465, 360, 305, 285];
+  const years = [2018, 2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+  const monthly = [];
+  for (const y of years) {
+    for (let m = 1; m <= 12; m++) {
+      if (y === 2018 && m < 10) continue;
+      if (y === 2026 && m > 11) continue;
+      const incomplete = (y === 2018 && m === 10) || (y === 2026 && m === 11);
+      let val = monthBase[m - 1] * (1 - 0.004 * (y - 2019)) + randn() * 26;
+      if (y === 2025 && m >= 7 && m <= 10) val *= 0.85;
+      if (incomplete) val *= 0.56;
+      monthly.push({ year: y, month: m, ym: `${y}-${String(m).padStart(2, "0")}`, kwh: +Math.max(100, val).toFixed(1), complete: !incomplete });
+    }
+  }
+
+  return {
+    meta: {
+      powerFiles: 9, powerPeriod: "2018-10 〜 2026-11",
+      weatherFiles: 9, weatherPeriod: "2018-01 〜 2026-11",
+      monitorPeriod: "2019-01 〜 2026-11",
+      completeWeeks: weekly.length, excludedWeeks: 4, excludedDays: 11,
+      phase1: "2019–2021"
+    },
+    weekly, events, monthly, years,
+    warnFiles: [{ file: "data_2021.csv", reason: "列構成が気象庁形式と一致しません（先頭ヘッダ欠落）", action: "気象庁サイトから再ダウンロードして差し替えてください" }],
+    errorFiles: [{ file: "data_2025.csv", reason: "発電量スロットに気象データ形式の CSV が投入されました", action: "② 気象データ CSV スロットへ投入し直してください" }]
+  };
+}
+
+const MOCK_DATA = buildMockData();
+
+// ============================================================================
+// 2. アプリ状態管理
+// ============================================================================
+const STATE = {
+  uiState: "ready",
+  keepPrior: true,
+  activeView: "anomaly",
+  monthlySub: "series",
+  focusYear: 2026,        // 月次比較 (b) 年クリックで (a) を更新する強調年
+  selectedYm: null,       // 月次比較で選択中の年月
+  annualMode: "kwh",      // kwh | yoy
+  selectedEventId: null,
+  evListFilter: "down",   // down | all
+  metric: "raw",          // raw | sa
+  zoomMetric: "sa",       // sa (既定：季節調整後水平2水準) | raw
+  zoomShowKwh: false,
+  showUp: false,
+  showWarn: false,
+  enabledTypes: new Set(["spike", "drift", "shift"]),
+  customConfig: false
+};
+
+const UI_STATES = [
+  { id: "empty", label: "Empty" },
+  { id: "loading", label: "Loading" },
+  { id: "ready", label: "Ready（通常）" },
+  { id: "normal", label: "Ready（異常なし）" },
+  { id: "powerOnly", label: "発電量のみ（DP-1）" },
+  { id: "partialWarn", label: "一部除外・警告" },
+  { id: "error", label: "Error（全件失敗）" }
+];
+
+let charts = {};
+function getChart(id) {
+  const el = document.getElementById(id);
+  if (!el) return null;
+  if (!charts[id]) charts[id] = echarts.init(el);
+  return charts[id];
+}
+
+function showToast(msg) {
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.remove("hidden");
+  clearTimeout(t._timer);
+  t._timer = setTimeout(() => t.classList.add("hidden"), 2800);
+}
+
+function getActiveEvents() {
+  if (STATE.uiState === "normal") return [];
+  return MOCK_DATA.events;
+}
+
+// 一覧と「前／次のイベント」ボタンが参照する共通のフィルタ済みリスト（常に時間順）
+function getFilteredEvents() {
+  const allEvs = getActiveEvents();
+  return allEvs.filter(e => STATE.evListFilter === "all" ? true : (e.direction === "down" && e.level === "alarm"));
+}
+
+// ============================================================================
+// 3. レンダリング制御
+// ============================================================================
+function renderAll() {
+  const st = STATE.uiState;
+  const hasPrior = STATE.keepPrior;
+
+  document.querySelectorAll("#stateButtons button").forEach(b => b.classList.toggle("active", b.dataset.st === st));
+  document.getElementById("loadingRow").classList.toggle("hidden", st !== "loading");
+  document.getElementById("errorBox").classList.toggle("hidden", st !== "error");
+  document.getElementById("warnBanner").classList.toggle("hidden", st !== "partialWarn");
+
+  if (st === "error") {
+    document.getElementById("errKeepText").textContent = hasPrior ? "直前の正常な表示を維持しています。" : "表示できるデータがありません。";
+    document.getElementById("errRows").innerHTML = MOCK_DATA.errorFiles.map(r =>
+      `<tr class="border-t border-red-100"><td class="p-1.5 font-mono">${r.file}</td><td class="p-1.5">${r.reason}</td><td class="p-1.5">${r.action}</td></tr>`
+    ).join("");
+  }
+  if (st === "partialWarn") {
+    document.getElementById("warnRows").innerHTML = MOCK_DATA.warnFiles.map(r =>
+      `<tr class="border-t border-amber-100"><td class="p-1.5 font-mono">${r.file}</td><td class="p-1.5">${r.reason}</td><td class="p-1.5">${r.action}</td></tr>`
+    ).join("");
+  }
+
+  const isEmpty = st === "empty" || ((st === "loading" || st === "error") && !hasPrior);
+  const isPowerOnly = st === "powerOnly";
+  document.getElementById("emptyGuide").classList.toggle("hidden", st !== "empty");
+
+  const slotPower = document.getElementById("slotPower");
+  const slotWeather = document.getElementById("slotWeather");
+  if (st === "empty") {
+    slotPower.classList.add("py-6"); slotWeather.classList.add("py-6");
+    document.getElementById("powerStatus").textContent = "未投入（必須）";
+    document.getElementById("powerSub").textContent = "dataOutput_YYYY.csv をドラッグ＆ドロップ";
+    document.getElementById("weatherStatus").textContent = "未投入（異常検知に必要）";
+    document.getElementById("weatherSub").textContent = "気象庁 data_YYYY.csv をドラッグ＆ドロップ";
+    slotWeather.classList.remove("border-blue-500", "bg-blue-50/40");
+  } else {
+    slotPower.classList.remove("py-6"); slotWeather.classList.remove("py-6");
+    document.getElementById("powerStatus").textContent = `読込済（${MOCK_DATA.meta.powerFiles}ファイル）`;
+    document.getElementById("powerSub").textContent = `対象期間：${MOCK_DATA.meta.powerPeriod}`;
+    if (isPowerOnly) {
+      document.getElementById("weatherStatus").textContent = "未投入（クリックで追加）";
+      document.getElementById("weatherSub").textContent = "気象庁 CSV を追加すると異常モニタリングが有効になります";
+      slotWeather.classList.add("border-blue-500", "bg-blue-50/40");
+    } else {
+      const wCnt = st === "partialWarn" ? MOCK_DATA.meta.weatherFiles - 1 : MOCK_DATA.meta.weatherFiles;
+      document.getElementById("weatherStatus").textContent = `読込済（${wCnt}ファイル${st === "partialWarn" ? "・1件除外" : ""}）`;
+      document.getElementById("weatherSub").textContent = `対象期間：${MOCK_DATA.meta.weatherPeriod}`;
+      slotWeather.classList.remove("border-blue-500", "bg-blue-50/40");
+    }
+  }
+
+  document.getElementById("emptyPlaceholder").classList.toggle("hidden", st !== "empty" && !(st === "error" && !hasPrior));
+  document.getElementById("skeletonBox").classList.toggle("hidden", !(st === "loading" && !hasPrior));
+  const showMain = !isEmpty;
+  document.getElementById("mainContent").classList.toggle("hidden", !showMain);
+  if (!showMain) return;
+
+  document.getElementById("mainTabAnomaly").classList.toggle("active", STATE.activeView === "anomaly");
+  document.getElementById("mainTabMonthly").classList.toggle("active", STATE.activeView === "monthly");
+  document.getElementById("viewAnomaly").classList.toggle("hidden", STATE.activeView !== "anomaly");
+  document.getElementById("viewMonthly").classList.toggle("hidden", STATE.activeView !== "monthly");
+  document.getElementById("customParamPill").classList.toggle("hidden", !STATE.customConfig);
+
+  const downAlarms = getActiveEvents().filter(e => e.direction === "down" && e.level === "alarm");
+  const badge = document.getElementById("anomalyTabBadge");
+  if (isPowerOnly) {
+    badge.textContent = "気象待ち";
+    badge.className = "ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-medium";
+  } else if (downAlarms.length > 0) {
+    badge.textContent = `${downAlarms.length}件`;
+    badge.className = "ml-1.5 text-[11px] px-1.5 py-0.5 rounded-full bg-red-100 text-red-700 font-bold num";
+  } else {
+    badge.textContent = "正常";
+    badge.className = "ml-1.5 text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-bold";
+  }
+
+  if (STATE.activeView === "anomaly") {
+    document.getElementById("weatherNeededBox").classList.toggle("hidden", !isPowerOnly);
+    document.getElementById("anomalyBody").classList.toggle("hidden", isPowerOnly);
+    if (!isPowerOnly) {
+      renderAnomalyKPIs();
+      renderEventList();
+      renderOverviewChart();
+      renderDetailPanel();
+    }
+  } else {
+    renderMonthlyView();
+  }
+  requestAnimationFrame(() => Object.values(charts).forEach(c => c && c.resize()));
+}
+
+// --- [B1] KPI サマリー ---
+function renderAnomalyKPIs() {
+  const evs = getActiveEvents();
+  const downAlarms = evs.filter(e => e.direction === "down" && e.level === "alarm");
+  const latest = MOCK_DATA.weekly[MOCK_DATA.weekly.length - 1];
+  const normalMode = STATE.uiState === "normal";
+
+  const card = document.getElementById("kpiStatusCard");
+  const dot = document.getElementById("kpiStatusDot");
+  const txt = document.getElementById("kpiStatusText");
+  if (normalMode || downAlarms.length === 0) {
+    card.className = "rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-900 p-3 flex flex-col justify-between";
+    dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
+    txt.textContent = "正常";
+  } else {
+    card.className = "rounded-lg border border-red-200 bg-red-50/80 text-red-900 p-3 flex flex-col justify-between";
+    dot.className = "w-2.5 h-2.5 rounded-full bg-red-600 shrink-0";
+    txt.textContent = "要確認（異常を検知）";
+  }
+
+  const cSpike = downAlarms.filter(e => e.type === "spike").length;
+  const cDrift = downAlarms.filter(e => e.type === "drift").length;
+  const cShift = downAlarms.filter(e => e.type === "shift").length;
+  document.getElementById("kpiAlarmTotal").textContent = `${downAlarms.length} 件`;
+  document.getElementById("kpiAlarmTotal").className = `text-xl font-bold num ${downAlarms.length ? "text-red-600" : "text-emerald-700"}`;
+  document.getElementById("kpiAlarmBreakdown").textContent = `突発 ${cSpike} / 傾向 ${cDrift} / 水準 ${cShift}`;
+
+  const latestEff = normalMode ? +(latest.refSeasonal + 0.4).toFixed(1) : latest.yRaw.toFixed(1);
+  const latestDiff = normalMode ? 0.4 : latest.diffPt;
+  document.getElementById("kpiLatestEff").textContent = `${latestEff} %`;
+  const diffEl = document.getElementById("kpiLatestDiff");
+  diffEl.textContent = `${latestDiff >= 0 ? "+" : ""}${latestDiff.toFixed(1)} pt`;
+  diffEl.className = `text-xs font-semibold num ${latestDiff <= -3 ? "text-red-600" : latestDiff >= 2 ? "text-blue-600" : "text-slate-500"}`;
+
+  document.getElementById("kpiPeriod").textContent = MOCK_DATA.meta.monitorPeriod;
+  document.getElementById("kpiWeeks").textContent = `完全 ${MOCK_DATA.meta.completeWeeks} 週 / 基準 ${MOCK_DATA.meta.phase1}`;
+  document.getElementById("exclWeekCnt").textContent = MOCK_DATA.meta.excludedWeeks;
+  document.getElementById("exclDayCnt").textContent = MOCK_DATA.meta.excludedDays;
+}
+
+// --- [B2] イベント一覧（常に時間順・新しい順） ---
+function statusTagText(ev) {
+  if (ev.level === "warn") return ev.direction === "down" ? "注意（軽微な低下）" : "注意（軽微な上振れ）";
+  return ev.direction === "down" ? "効率低下" : "上振れ";
+}
+
+function renderEventList() {
+  const box = document.getElementById("eventList");
+  const filtered = getFilteredEvents();
+
+  if (filtered.length === 0) {
+    box.innerHTML = `<div class="py-12 text-center text-xs text-slate-400">該当するイベントはありません。<br>設備は安定した水準で推移しています。</div>`;
+    return;
+  }
+
+  box.innerHTML = filtered.map(ev => {
+    const isSel = STATE.selectedEventId === ev.id;
+    const isDown = ev.direction === "down";
+    const isWarn = ev.level === "warn";
+    const selCls = isSel ? (isWarn ? "selected-warn" : isDown ? "selected" : "selected-up") : "border-slate-200 bg-white";
+    const badgeCls = isWarn ? "bg-amber-100 text-amber-800" : isDown ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700";
+    const icon = ev.type === "spike" ? "▲" : ev.type === "drift" ? "■" : "◆";
+    const lvlTxt = statusTagText(ev);
+    const periodTxt = ev.spanWeeks === 1 ? `${ev.startDate} 週` : `${ev.startDate.slice(0,7)} 〜 ${ev.endDate.slice(0,7)}（${ev.spanWeeks}週）`;
+    const subTxt = ev.tauDate ? `変化点目安：${ev.tauDate}` : `基準比 ${ev.avgDiffPt >= 0 ? "+" : ""}${ev.avgDiffPt} pt`;
+
+    return `
+      <div class="ev-card border rounded-md p-2.5 ${selCls}" data-ev="${ev.id}">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold px-1.5 py-0.5 rounded ${badgeCls}">${icon} ${ev.typeLabel}</span>
+          <span class="text-[10px] font-semibold ${isWarn ? "text-amber-700" : isDown ? "text-red-600" : "text-blue-600"}">${lvlTxt}</span>
+        </div>
+        <div class="mt-1.5 text-xs font-semibold text-slate-800 num">${periodTxt}</div>
+        <div class="mt-0.5 flex items-center justify-between text-[11px] text-slate-500">
+          <span class="num">${subTxt}</span>
+          <span class="text-slate-400 font-medium">${isSel ? "診断表示中 ▼" : "詳細を見る ▶"}</span>
+        </div>
+      </div>
+    `;
+  }).join("");
+
+  box.querySelectorAll(".ev-card").forEach(el => {
+    el.onclick = () => {
+      const id = el.dataset.ev;
+      STATE.selectedEventId = STATE.selectedEventId === id ? null : id;
+      renderEventList();
+      renderOverviewChart();
+      renderDetailPanel();
+      if (STATE.selectedEventId) {
+        document.getElementById("areaD").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    };
+  });
+}
+
+// --- [C] 全体俯瞰タイムライン ---
+function renderOverviewChart() {
+  const chart = getChart("chartOverview");
+  const isRaw = STATE.metric === "raw";
+  const isNormal = STATE.uiState === "normal";
+  document.getElementById("cUnitLabel").textContent = isRaw
+    ? "単位：%（未調整：季節変動を含む実測効率と季節基準線）"
+    : "単位：%（季節調整後：季節変動を除いた異常検知用の効率）";
+
+  const dates = MOCK_DATA.weekly.map(w => w.date);
+  const effVals = MOCK_DATA.weekly.map(w => {
+    if (isNormal) return isRaw ? +(w.refSeasonal + (w.idx % 5 - 2) * 0.45).toFixed(2) : +(81.8 + (w.idx % 5 - 2) * 0.45).toFixed(2);
+    return isRaw ? w.yRaw : w.ySa;
+  });
+  const refVals = MOCK_DATA.weekly.map(w => isRaw ? w.refSeasonal : w.refSa);
+
+  // 年ラベル（各年の最初の週のみ表示、interval: 0 で間引き防止）
+  const yearLabelSet = new Set();
+  const seenYear = new Set();
+  dates.forEach(d => {
+    const y = d.slice(0, 4);
+    if (!seenYear.has(y)) { seenYear.add(y); yearLabelSet.add(d); }
+  });
+
+  const visibleEvs = getActiveEvents().filter(ev => {
+    if (!STATE.enabledTypes.has(ev.type)) return false;
+    if (ev.direction === "up" && !STATE.showUp) return false;
+    if (ev.level === "warn" && !STATE.showWarn) return false;
+    return true;
+  });
+
+  const markAreas = [];
+  const markLines = [];
+  const spikePoints = [];
+
+  visibleEvs.forEach(ev => {
+    const isSel = ev.id === STATE.selectedEventId;
+    const isDown = ev.direction === "down";
+    const isWarn = ev.level === "warn";
+    const fill = isWarn ? "rgba(245, 158, 11, 0.18)" : isDown ? (isSel ? "rgba(220, 38, 38, 0.25)" : "rgba(220, 38, 38, 0.12)") : "rgba(37, 99, 235, 0.12)";
+    if (ev.type === "drift") {
+      markAreas.push([{ xAxis: ev.startDate, itemStyle: { color: fill } }, { xAxis: ev.endDate }]);
+    }
+    if (ev.type === "shift" && ev.tauDate) {
+      markLines.push({
+        xAxis: ev.tauDate,
+        lineStyle: { color: isDown ? "#dc2626" : "#2563eb", type: "dashed", width: isSel ? 2.2 : 1.4 },
+        label: { show: true, formatter: isDown ? "低下変化点" : "上振れ変化点", fontSize: 10, color: isDown ? "#b91c1c" : "#1d4ed8", position: "insideEndTop" }
+      });
+    }
+    if (ev.type === "spike") {
+      spikePoints.push({
+        name: ev.id,
+        value: [ev.startDate, effVals[ev.startIdx]],
+        evId: ev.id,
+        itemStyle: { color: isDown ? "#dc2626" : "#2563eb", borderColor: "#fff", borderWidth: 1.5 }
+      });
+    }
+  });
+
+  const laneOrder = { shift: 0, drift: 1, spike: 2 };
+  const laneData = visibleEvs.map(ev => {
+    const isDown = ev.direction === "down";
+    const isWarn = ev.level === "warn";
+    const isSel = ev.id === STATE.selectedEventId;
+    const color = isWarn ? "#d97706" : isDown ? "#dc2626" : "#2563eb";
+    return {
+      value: [ev.startIdx, ev.endIdx, laneOrder[ev.type], ev.tauIdx],
+      evId: ev.id,
+      itemStyle: { color, opacity: isSel ? 1 : (isDown ? 0.85 : 0.7), borderColor: isSel ? "#0f172a" : "transparent", borderWidth: isSel ? 2 : 0 }
+    };
+  });
+
+  chart.setOption({
+    animation: false,
+    axisPointer: { link: [{ xAxisIndex: "all" }] },
+    tooltip: {
+      trigger: "axis",
+      axisPointer: { type: "line", lineStyle: { color: "#64748b", type: "dashed" } },
+      backgroundColor: "rgba(15,23,42,0.94)",
+      borderColor: "#334155",
+      textStyle: { color: "#f8fafc", fontSize: 11 },
+      formatter: params => {
+        if (!params || !params.length) return "";
+        const idx = params[0].dataIndex;
+        const w = MOCK_DATA.weekly[idx];
+        if (!w) return "";
+        const eff = effVals[idx];
+        const ref = refVals[idx];
+        const dPt = +(eff - ref).toFixed(1);
+        const hits = visibleEvs.filter(e => idx >= e.startIdx && idx <= e.endIdx);
+        const hitHtml = hits.length
+          ? `<div style="margin-top:4px;padding-top:4px;border-top:1px solid #475569">${hits.map(h => {
+              const col = h.level === "warn" ? "#fcd34d" : h.direction === "down" ? "#fca5a5" : "#93c5fd";
+              return `<div style="color:${col}">● ${h.typeLabel}（${statusTagText(h)}）</div>`;
+            }).join("")}</div>`
+          : "";
+        return `
+          <div style="font-weight:700;margin-bottom:3px">${w.date} 週</div>
+          <div>発電効率（${isRaw ? "未調整" : "季節調整後"}）：<b>${eff}%</b>（基準 ${ref}% / <span style="color:${dPt < -3 ? "#fca5a5" : "#93c5fd"}">${dPt >= 0 ? "+" : ""}${dPt} pt</span>）</div>
+          <div>週次発電量：<b>${w.eActual} kWh</b>（期待 ${w.eExp} kWh / ${w.diffKwh >= 0 ? "+" : ""}${w.diffKwh} kWh）</div>
+          ${hitHtml}
+        `;
+      }
+    },
+    grid: [
+      { left: 48, right: 16, top: 12, height: "62%" },
+      { left: 48, right: 16, top: "73%", height: "20%" }
+    ],
+    xAxis: [
+      { type: "category", data: dates, gridIndex: 0, axisLabel: { show: false }, axisTick: { show: false }, axisLine: { lineStyle: { color: "#cbd5e1" } } },
+      {
+        type: "category", data: dates, gridIndex: 1,
+        axisLabel: { interval: 0, fontSize: 10, color: "#64748b", formatter: v => yearLabelSet.has(v) ? v.slice(0, 4) : "" },
+        axisTick: { show: false }, axisLine: { lineStyle: { color: "#cbd5e1" } }
+      }
+    ],
+    yAxis: [
+      { type: "value", gridIndex: 0, min: 45, max: 100, axisLabel: { fontSize: 10, color: "#64748b", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f1f5f9" } } },
+      { type: "category", gridIndex: 1, data: ["水準変化", "傾向ずれ", "突発値"], axisLabel: { fontSize: 10, color: "#475569" }, axisTick: { show: false }, axisLine: { show: false }, splitLine: { show: true, lineStyle: { color: "#f1f5f9" } } }
+    ],
+    series: [
+      { name: "季節基準線", type: "line", xAxisIndex: 0, yAxisIndex: 0, data: refVals, symbol: "none", silent: true, lineStyle: { color: "#94a3b8", width: 1.3, type: "dashed" } },
+      {
+        name: "週次発電効率", type: "line", xAxisIndex: 0, yAxisIndex: 0, data: effVals, symbol: "none",
+        lineStyle: { color: "#1e293b", width: 1.4 },
+        markArea: { silent: true, data: markAreas },
+        markLine: { symbol: "none", silent: true, data: markLines }
+      },
+      { name: "単発の突発値", type: "scatter", xAxisIndex: 0, yAxisIndex: 0, data: spikePoints, symbol: "triangle", symbolSize: 10, z: 6 },
+      {
+        name: "3種別イベント帯", type: "custom", xAxisIndex: 1, yAxisIndex: 1, data: laneData,
+        renderItem: (params, api) => {
+          const sIdx = api.value(0), eIdx = api.value(1), yIdx = api.value(2), tauIdx = api.value(3);
+          const p1 = api.coord([sIdx, yIdx]);
+          const p2 = api.coord([eIdx, yIdx]);
+          const h = 11;
+          const children = [];
+          if (tauIdx >= 0 && tauIdx < sIdx) {
+            const pTau = api.coord([tauIdx, yIdx]);
+            children.push({ type: "line", shape: { x1: pTau[0], y1: p1[1], x2: p1[0], y2: p1[1] }, style: { stroke: api.style().fill, lineDash: [3, 2], lineWidth: 1.5 } });
+          }
+          if (sIdx === eIdx) {
+            children.push({ type: "polygon", shape: { points: [[p1[0], p1[1] - 6], [p1[0] - 5, p1[1] + 5], [p1[0] + 5, p1[1] + 5]] }, style: api.style() });
+          } else {
+            children.push({ type: "rect", shape: { x: p1[0], y: p1[1] - h / 2, width: Math.max(8, p2[0] - p1[0]), height: h, r: 2 }, style: api.style() });
+          }
+          return { type: "group", children };
+        }
+      }
+    ]
+  }, true);
+
+  chart.off("click");
+  chart.on("click", params => {
+    const evId = params.data && params.data.evId;
+    if (evId) {
+      // クリックしたイベントが現在のフィルタで非表示なら「すべて」へ自動切替して一覧と同期
+      const filtered = getFilteredEvents();
+      if (!filtered.some(e => e.id === evId)) {
+        STATE.evListFilter = "all";
+        document.querySelectorAll("#evListFilter button").forEach(b => b.classList.toggle("on", b.dataset.filter === "all"));
+      }
+      STATE.selectedEventId = evId;
+      renderEventList();
+      renderOverviewChart();
+      renderDetailPanel();
+      document.getElementById("areaD").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+  });
+}
+
+// --- [D] イベント詳細診断（52週ズーム：既定は季節調整後 水平2水準） ---
+function renderDetailPanel() {
+  const sec = document.getElementById("areaD");
+  const list = getFilteredEvents();
+  const idxInList = list.findIndex(e => e.id === STATE.selectedEventId);
+  const ev = idxInList >= 0 ? list[idxInList] : null;
+  if (!ev) {
+    sec.classList.add("hidden");
+    return;
+  }
+  sec.classList.remove("hidden");
+
+  // 前（古い＝一覧の下方向）／次（新しい＝一覧の上方向）をタイムラインの左右と完全一致させる
+  document.getElementById("btnPrevEv").disabled = idxInList >= list.length - 1;
+  document.getElementById("btnNextEv").disabled = idxInList <= 0;
+
+  const isDown = ev.direction === "down";
+  const isWarn = ev.level === "warn";
+  const badge = document.getElementById("dBadge");
+  badge.textContent = `${ev.typeLabel}（${statusTagText(ev)}）`;
+  badge.className = `text-xs font-bold px-2 py-0.5 rounded ${isWarn ? "bg-amber-100 text-amber-800" : isDown ? "bg-red-100 text-red-700" : "bg-blue-100 text-blue-700"}`;
+
+  document.getElementById("dTitle").textContent = ev.spanWeeks === 1 ? `${ev.startDate} 週の異常診断` : `${ev.startDate} 〜 ${ev.endDate} の詳細診断`;
+  document.getElementById("dMeta").textContent = `継続 ${ev.spanWeeks} 週${ev.tauDate ? ` ｜ 推定変化点：${ev.tauDate}` : ""}`;
+
+  document.getElementById("dActualKwh").textContent = `${ev.actualKwh.toLocaleString()} kWh`;
+  document.getElementById("dExpKwh").textContent = `${ev.expKwh.toLocaleString()} kWh`;
+  const dk = document.getElementById("dDiffKwh");
+  dk.textContent = `${ev.diffKwh >= 0 ? "+" : ""}${ev.diffKwh.toLocaleString()} kWh`;
+  dk.className = `text-right font-bold num ${ev.diffKwh < 0 ? "text-red-600" : "text-blue-600"}`;
+
+  const ec = document.getElementById("dEffChange");
+  ec.textContent = `${ev.avgRef}% → ${ev.avgEff}% (${ev.avgDiffPt >= 0 ? "+" : ""}${ev.avgDiffPt} pt)`;
+  ec.className = `text-right font-bold num ${ev.avgDiffPt < 0 ? "text-red-600" : "text-blue-600"}`;
+
+  document.getElementById("dOverlapList").innerHTML = ev.overlaps.map(o => `<li class="flex gap-1.5"><span class="text-slate-400">•</span><span>${o}</span></li>`).join("");
+  document.getElementById("dTechNote").textContent = ev.techNote;
+
+  const isRaw = STATE.zoomMetric === "raw";
+  document.getElementById("zoomSeriesNote").textContent = isRaw
+    ? "表示系列：未調整の発電効率（季節変動あり）"
+    : "表示系列：季節調整後の発電効率（季節変動を除去）";
+
+  const chart = getChart("chartDetail");
+  const slice = MOCK_DATA.weekly.slice(ev.windowStart, ev.windowEnd + 1);
+  const dates = slice.map(w => w.date);
+  const vals = slice.map(w => isRaw ? w.yRaw : w.ySa);
+
+  const splitIdx = ev.tauIdx >= 0 ? ev.tauIdx : ev.startIdx;
+  const beforeSlice = slice.filter(w => w.idx < splitIdx && !w.isSpike);
+  const afterSlice = slice.filter(w => w.idx >= splitIdx && !w.isSpike);
+  const meanBeforeSa = beforeSlice.length ? beforeSlice.reduce((s, w) => s + w.ySa, 0) / beforeSlice.length : 81.8;
+  const meanAfterSa = afterSlice.length ? afterSlice.reduce((s, w) => s + w.ySa, 0) / afterSlice.length : 75.0;
+
+  const levelBefore = slice.map(w => w.idx < splitIdx ? +(isRaw ? meanBeforeSa * (w.refSeasonal / 81.8) : meanBeforeSa).toFixed(2) : null);
+  const levelAfter = slice.map(w => w.idx >= splitIdx ? +(isRaw ? meanAfterSa * (w.refSeasonal / 81.8) : meanAfterSa).toFixed(2) : null);
+
+  const outliers = slice.filter(w => w.isSpike).map(w => ({
+    value: [w.date, isRaw ? w.yRaw : w.ySa],
+    itemStyle: { color: "#fff", borderColor: "#dc2626", borderWidth: 2.5 }
+  }));
+
+  const accentCol = isWarn ? "#d97706" : isDown ? "#dc2626" : "#2563eb";
+  const areaCol = isWarn ? "rgba(245,158,11,0.16)" : isDown ? "rgba(220,38,38,0.12)" : "rgba(37,99,235,0.12)";
+  const seriesName = isRaw ? "週次発電効率（未調整）" : "週次発電効率（季節調整後）";
+
+  const series = [
+    {
+      name: seriesName, type: "line", yAxisIndex: 0, data: vals,
+      symbol: "circle", symbolSize: 4,
+      lineStyle: { color: "#334155", width: 1.5 },
+      itemStyle: { color: "#334155" },
+      markArea: { silent: true, data: [[{ xAxis: ev.startDate, itemStyle: { color: areaCol } }, { xAxis: ev.endDate }]] },
+      markLine: ev.tauDate ? {
+        symbol: "none", silent: true,
+        data: [{ xAxis: ev.tauDate, lineStyle: { color: accentCol, type: "dashed", width: 2 }, label: { formatter: "推定変化点", color: accentCol, fontSize: 10 } }]
+      } : undefined
+    },
+    {
+      name: isRaw ? "変化前水準（季節復元）" : "変化前水準（水平）", type: "line", yAxisIndex: 0, data: levelBefore, symbol: "none",
+      lineStyle: { color: "#64748b", width: 2.4 }, itemStyle: { color: "#64748b" }
+    },
+    {
+      name: isRaw ? "変化後水準（季節復元）" : "変化後水準（水平）", type: "line", yAxisIndex: 0, data: levelAfter, symbol: "none",
+      lineStyle: { color: accentCol, width: 2.8 }, itemStyle: { color: accentCol }
+    },
+    {
+      name: "除外された突発値", type: "scatter", yAxisIndex: 0, data: outliers, symbolSize: 10, z: 8,
+      itemStyle: { color: "#fff", borderColor: "#dc2626", borderWidth: 2.2 }
+    }
+  ];
+
+  const yAxes = [{
+    type: "value", name: "発電効率 [%]", nameTextStyle: { fontSize: 10, color: "#64748b" },
+    min: 45, max: 100, axisLabel: { fontSize: 10, color: "#64748b" }, splitLine: { lineStyle: { color: "#f1f5f9" } }
+  }];
+
+  if (STATE.zoomShowKwh) {
+    yAxes.push({
+      type: "value", name: "kWh/週", nameTextStyle: { fontSize: 10, color: "#94a3b8" },
+      axisLabel: { fontSize: 10, color: "#94a3b8" }, splitLine: { show: false }
+    });
+    series.unshift({
+      name: "週次実発電量 (kWh)", type: "bar", yAxisIndex: 1,
+      data: slice.map(w => w.eActual),
+      itemStyle: { color: "rgba(148, 163, 184, 0.28)" }, barMaxWidth: 12
+    });
+  }
+
+  chart.setOption({
+    animationDuration: 200,
+    tooltip: { trigger: "axis", backgroundColor: "rgba(15,23,42,0.94)", textStyle: { color: "#f8fafc", fontSize: 11 } },
+    legend: { bottom: 0, textStyle: { fontSize: 10, color: "#475569" } },
+    grid: { left: 48, right: STATE.zoomShowKwh ? 48 : 16, top: 28, bottom: 42 },
+    xAxis: { type: "category", data: dates, axisLabel: { fontSize: 10, color: "#64748b" } },
+    yAxis: yAxes,
+    series
+  }, true);
+}
+
+// ============================================================================
+// 4. [E] 月次経年比較ビュー（既存 design-mock.html の色・年クリック連動を忠実継承）
+// ============================================================================
+function renderMonthlyView() {
+  const fmt = n => Math.round(n).toLocaleString("ja-JP");
+  const pctStr = v => (v >= 0 ? "+" : "−") + Math.abs(v * 100).toFixed(1) + "%";
+  const median = a => { const s = [...a].sort((x, y) => x - y), k = s.length; return k % 2 ? s[(k - 1) / 2] : (s[k / 2 - 1] + s[k / 2]) / 2; };
+
+  const map = {};
+  MOCK_DATA.monthly.forEach(r => { map[r.ym] = r; });
+
+  const base = {};
+  for (let m = 1; m <= 12; m++) {
+    const v = MOCK_DATA.monthly.filter(r => r.month === m && r.complete).map(r => r.kwh);
+    base[m] = v.length >= 2 ? { min: Math.min(...v), med: median(v), max: Math.max(...v) } : null;
+  }
+  const diffOf = r => (r && r.complete && base[r.month]) ? (r.kwh - base[r.month].med) / base[r.month].med : null;
+  const colorFor = d => {
+    if (d === null) return "#fff";
+    const t = Math.min(Math.abs(d) / 0.20, 1) * 0.5;
+    const c = d < 0 ? COLOR_MONTHLY.low : COLOR_MONTHLY.high;
+    return `rgba(${c[0]},${c[1]},${c[2]},${t.toFixed(2)})`;
+  };
+
+  const focusY = STATE.focusYear;
+  const months = Array.from({ length: 12 }, (_, i) => i + 1);
+  const monthsLbl = months.map(m => `${m}月`);
+
+  // (a) 基準レンジ＋他の年＋focusY 強調ライン
+  const pts = [];
+  MOCK_DATA.monthly.filter(r => r.complete).forEach(r => {
+    if (r.year !== focusY) pts.push({ value: [r.month - 1, r.kwh], y: r.year, m: r.month, d: diffOf(r) });
+  });
+  const focusLine = months.map(m => {
+    const r = map[`${focusY}-${String(m).padStart(2, "0")}`];
+    return (r && r.complete) ? { value: r.kwh, y: focusY, m, d: diffOf(r) } : null;
+  });
+  const selR = STATE.selectedYm ? map[STATE.selectedYm] : null;
+  const selPt = (selR && selR.complete) ? [{ value: [selR.month - 1, selR.kwh] }] : [];
+
+  getChart("chartMonthlyA").setOption({
+    animation: false,
+    grid: { left: 52, right: 12, top: 34, bottom: 26 },
+    legend: { top: 0, itemWidth: 14, itemHeight: 8, textStyle: { fontSize: 11, color: "#475569" }, data: ["基準レンジ（最小〜最大）", "基準中央値", "他の年", `${focusY}年`] },
+    tooltip: { trigger: "item", formatter: p => p.data && p.data.y ? `<b>${p.data.y}年${p.data.m}月</b><br>${fmt(p.data.value[1] !== undefined ? p.data.value[1] : p.data.value)} kWh<br>基準中央値比 ${p.data.d === null ? "—" : pctStr(p.data.d)}` : "" },
+    xAxis: { type: "category", data: monthsLbl, boundaryGap: true, axisLabel: { fontSize: 11 }, axisTick: { show: false } },
+    yAxis: { type: "value", name: "kWh／月", nameTextStyle: { fontSize: 11, color: "#64748b" }, min: v => Math.max(0, Math.floor(v.min * 0.85 / 50) * 50), axisLabel: { fontSize: 11 }, splitLine: { lineStyle: { color: "#eef2f6" } } },
+    series: [
+      { name: "_min", type: "line", stack: "band", data: months.map(m => base[m] ? base[m].min : null), symbol: "none", lineStyle: { opacity: 0 }, silent: true, tooltip: { show: false } },
+      { name: "基準レンジ（最小〜最大）", type: "line", stack: "band", data: months.map(m => base[m] ? +(base[m].max - base[m].min).toFixed(1) : null), symbol: "none", lineStyle: { opacity: 0 }, areaStyle: { color: COLOR_MONTHLY.band }, itemStyle: { color: COLOR_MONTHLY.band }, silent: true },
+      { name: "基準中央値", type: "line", data: months.map(m => base[m] ? base[m].med : null), symbol: "none", lineStyle: { color: COLOR_MONTHLY.median, width: 1.5, type: "dashed" }, itemStyle: { color: COLOR_MONTHLY.median }, silent: true },
+      { name: "他の年", type: "scatter", data: pts, symbolSize: 6, itemStyle: { color: "#fff", borderColor: COLOR_MONTHLY.gray, borderWidth: 1.2 } },
+      { name: `${focusY}年`, type: "line", data: focusLine, symbolSize: 9, itemStyle: { color: COLOR_MONTHLY.accent }, lineStyle: { color: COLOR_MONTHLY.accent, width: 2.2 }, z: 5 },
+      { name: "_sel", type: "scatter", data: selPt, symbolSize: 22, itemStyle: { color: "transparent", borderColor: COLOR_MONTHLY.ink, borderWidth: 2 }, silent: true, z: 9, tooltip: { show: false } }
+    ]
+  }, true);
+
+  // (b) 年×月ヒートマップ（左列の年クリックで focusYear 切替を復元）
+  let h = `<table class="hm w-full border-collapse table-fixed num text-xs"><thead><tr><th class="w-11 text-left text-slate-500 font-medium pb-1">年</th>${monthsLbl.map(m => `<th class="text-slate-500 font-medium pb-1">${m}</th>`).join("")}</tr></thead><tbody>`;
+  MOCK_DATA.years.forEach(y => {
+    h += `<tr><td class="yr font-medium ${y === focusY ? "text-blue-700 underline font-bold" : "text-slate-600"}" data-year="${y}" title="${y}年を(a)で強調表示">${y}</td>`;
+    for (let m = 1; m <= 12; m++) {
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
+      const r = map[ym];
+      if (!r) h += `<td class="text-center text-slate-300 border border-white">–</td>`;
+      else if (!r.complete) h += `<td class="hatch text-center text-slate-500 border border-white" title="${y}年${m}月：${fmt(r.kwh)} kWh（途中月のため年比較から除外）">—</td>`;
+      else {
+        const d = diffOf(r);
+        const isSel = STATE.selectedYm === ym;
+        h += `<td class="cell ${isSel ? "sel" : ""}" data-ym="${ym}" style="background:${colorFor(d)};color:#1e293b" title="${y}年${m}月：${fmt(r.kwh)} kWh（基準中央値比 ${d === null ? "—" : pctStr(d)}）">${fmt(r.kwh)}</td>`;
+      }
+    }
+    h += `</tr>`;
+  });
+  h += `<tr><td class="text-[11px] text-slate-500 pt-1.5 leading-tight">基準中央値</td>${months.map(m => `<td class="text-center text-[11px] text-slate-500 pt-1.5 italic">${base[m] ? fmt(base[m].med) : "–"}</td>`).join("")}</tr></tbody></table>`;
+
+  const hm = document.getElementById("monthlyHeatmap");
+  hm.innerHTML = h;
+  hm.querySelectorAll("td[data-year]").forEach(td => {
+    td.onclick = () => { STATE.focusYear = Number(td.dataset.year); renderMonthlyView(); };
+  });
+  hm.querySelectorAll("td[data-ym]").forEach(td => {
+    td.onclick = () => {
+      STATE.selectedYm = td.dataset.ym;
+      STATE.focusYear = Number(td.dataset.ym.slice(0, 4));
+      STATE.monthlySub = "daily";
+      renderMonthlyView();
+    };
+  });
+
+  // サブタブ
+  document.querySelectorAll(".sub-tab").forEach(b => b.classList.toggle("active", b.dataset.sub === STATE.monthlySub));
+  document.getElementById("subSeries").classList.toggle("hidden", STATE.monthlySub !== "series");
+  document.getElementById("subDaily").classList.toggle("hidden", STATE.monthlySub !== "daily");
+  document.getElementById("subTable").classList.toggle("hidden", STATE.monthlySub !== "table");
+  document.getElementById("dailySubLbl").textContent = STATE.selectedYm ? `日次の詳細（${STATE.selectedYm}）` : "日次の詳細";
+
+  if (STATE.monthlySub === "series") {
+    const yms = MOCK_DATA.monthly.map(r => r.ym);
+    const ptsC = MOCK_DATA.monthly.map(r => ({ value: r.kwh, symbol: "circle", symbolSize: r.complete ? 4 : 8, itemStyle: r.complete ? { color: "#64748b" } : { color: "#fff", borderColor: "#64748b", borderWidth: 1.5 } }));
+    const roll12 = MOCK_DATA.monthly.map((_, i) => {
+      if (i < 11) return null;
+      const sl = MOCK_DATA.monthly.slice(i - 11, i + 1);
+      return sl.some(x => !x.complete) ? null : Math.round(sl.reduce((s, x) => s + x.kwh, 0));
+    });
+    getChart("chartMonthlySeries").setOption({
+      animation: false, grid: { left: 60, right: 68, top: 32, bottom: 28 },
+      legend: { top: 0, textStyle: { fontSize: 11, color: "#475569" } },
+      tooltip: { trigger: "axis" },
+      xAxis: { type: "category", data: yms, axisTick: { show: false }, axisLabel: { interval: 0, fontSize: 11, formatter: v => v.endsWith("-01") ? v.slice(0, 4) + "年" : "" } },
+      yAxis: [
+        { type: "value", name: "月次（kWh/月）", min: 0, nameTextStyle: { fontSize: 11, color: "#64748b" }, axisLabel: { fontSize: 11 }, splitLine: { lineStyle: { color: "#eef2f6" } } },
+        { type: "value", name: "直近12か月合計（kWh/年）", scale: true, nameTextStyle: { fontSize: 11, color: COLOR_MONTHLY.accent }, axisLabel: { fontSize: 11, color: COLOR_MONTHLY.accent }, splitLine: { show: false } }
+      ],
+      series: [
+        { name: "月次発電量", type: "line", yAxisIndex: 0, data: ptsC, lineStyle: { color: "#94a3b8", width: 1.2 }, markLine: STATE.selectedYm ? { silent: true, symbol: "none", lineStyle: { color: COLOR_MONTHLY.ink, width: 1.5 }, data: [{ xAxis: STATE.selectedYm }] } : undefined },
+        { name: "直近12か月合計", type: "line", yAxisIndex: 1, data: roll12, symbol: "none", lineStyle: { color: COLOR_MONTHLY.accent, width: 2.4 }, itemStyle: { color: COLOR_MONTHLY.accent } }
+      ]
+    }, true);
+  } else if (STATE.monthlySub === "daily") {
+    const ym = STATE.selectedYm || "2025-08";
+    STATE.selectedYm = ym;
+    const [yy, mm] = ym.split("-").map(Number);
+    const rObj = map[ym];
+    document.getElementById("dailyHeader").textContent = `${yy}年${mm}月の日次推移（月合計 ${rObj ? fmt(rObj.kwh) : "—"} kWh）`;
+    document.getElementById("top5ChartTitle").textContent = `補助指標：${mm}月の上位 5 日の平均発電量（kWh/日）— 年別推移`;
+    const r = mulberry32(yy * 100 + mm);
+    const days = Array.from({ length: 30 }, (_, i) => i + 1);
+    const dVals = days.map((_, i) => (yy === 2024 && mm === 7 && (i === 11 || i === 12)) ? null : +(6 + r() * 16).toFixed(1));
+    const topIdx = new Set(dVals.map((v, i) => [v, i]).filter(x => x[0] !== null).sort((a, b) => b[0] - a[0]).slice(0, 5).map(x => x[1]));
+    getChart("chartDaily").setOption({
+      animation: false, tooltip: { trigger: "axis" }, grid: { left: 48, right: 10, top: 14, bottom: 26 },
+      xAxis: { type: "category", data: days, axisLabel: { fontSize: 11 } },
+      yAxis: { type: "value", name: "kWh／日", axisLabel: { fontSize: 11 }, splitLine: { lineStyle: { color: "#eef2f6" } } },
+      series: [{ type: "bar", data: dVals.map((v, i) => v === null ? null : { value: v, itemStyle: { color: topIdx.has(i) ? COLOR_MONTHLY.accent : "#cbd5e1" } }) }]
+    }, true);
+    const ys = [2019, 2020, 2021, 2022, 2023, 2024, 2025, 2026];
+    getChart("chartTop5").setOption({
+      animation: false, tooltip: { trigger: "axis" }, grid: { left: 48, right: 10, top: 14, bottom: 26 },
+      xAxis: { type: "category", data: ys.map(y => y + "年"), axisLabel: { fontSize: 11 } },
+      yAxis: { type: "value", scale: true, name: "kWh／日", axisLabel: { fontSize: 11 }, splitLine: { lineStyle: { color: "#eef2f6" } } },
+      series: [{ type: "line", data: [21.4, 21.1, 20.8, 20.6, 20.2, 20.5, 18.4, 20.1].map((v, i) => ({ value: v, itemStyle: { color: ys[i] === yy ? COLOR_MONTHLY.accent : COLOR_MONTHLY.gray }, symbolSize: ys[i] === yy ? 12 : 7 })), lineStyle: { color: "#cbd5e1", width: 1.5 } }]
+    }, true);
+  } else {
+    const tbl = document.getElementById("annualTable");
+    let rows = `<thead class="bg-slate-100 text-slate-600"><tr><th class="p-1.5 text-left">年</th>${monthsLbl.map(m => `<th class="p-1.5 text-right">${m}</th>`).join("")}<th class="p-1.5 text-right border-l border-slate-300">年間合計 (kWh)</th><th class="p-1.5 text-right">前年比</th></tr></thead><tbody>`;
+    let prevSum = null;
+    MOCK_DATA.years.forEach(y => {
+      const yrRows = MOCK_DATA.monthly.filter(x => x.year === y);
+      const completeYr = yrRows.length === 12 && yrRows.every(x => x.complete);
+      const sum = completeYr ? yrRows.reduce((s, x) => s + x.kwh, 0) : null;
+      const yoy = (sum !== null && prevSum !== null) ? pctStr((sum - prevSum) / prevSum) : "—";
+      if (sum !== null) prevSum = sum;
+      rows += `<tr class="border-t border-slate-100"><td class="p-1.5 font-medium">${y}</td>`;
+      for (let m = 1; m <= 12; m++) {
+        const r = map[`${y}-${String(m).padStart(2, "0")}`];
+        const p = map[`${y - 1}-${String(m).padStart(2, "0")}`];
+        let txt = "–", cls = "text-slate-300";
+        if (r) {
+          if (!r.complete) { txt = STATE.annualMode === "kwh" ? fmt(r.kwh) + "*" : "—"; cls = "text-slate-400"; }
+          else if (STATE.annualMode === "kwh") { txt = fmt(r.kwh); cls = ""; }
+          else if (p && p.complete) { const d = (r.kwh - p.kwh) / p.kwh; txt = pctStr(d); cls = d <= -0.1 ? "text-orange-700 font-semibold" : ""; }
+          else { txt = "—"; cls = "text-slate-400"; }
+        }
+        rows += `<td class="p-1.5 text-right ${cls}">${txt}</td>`;
+      }
+      rows += `<td class="p-1.5 text-right border-l border-slate-300 font-semibold">${sum === null ? "—" : fmt(sum)}</td><td class="p-1.5 text-right">${yoy}</td></tr>`;
+    });
+    rows += `</tbody>`;
+    tbl.innerHTML = rows;
+  }
+}
+
+// ============================================================================
+// 5. イベント配線・初期化
+// ============================================================================
+function triggerMockLoad(targetState = "ready", msg = "CSV 結合・理論発電量算出・異常検知を実行しています…") {
+  document.getElementById("loadingMsg").textContent = msg;
+  STATE.uiState = "loading";
+  renderAll();
+  setTimeout(() => {
+    STATE.uiState = targetState;
+    if (targetState === "powerOnly") STATE.activeView = "monthly";
+    if (targetState === "ready") STATE.activeView = "anomaly";
+    renderAll();
+    showToast(targetState === "powerOnly" ? "発電量 CSV を読み込みました（月次比較を表示中）" : "読み込み・異常検知が完了しました");
+  }, 500);
+}
+
+const sb = document.getElementById("stateButtons");
+UI_STATES.forEach(s => {
+  const btn = document.createElement("button");
+  btn.className = "mock-btn";
+  btn.dataset.st = s.id;
+  btn.textContent = s.label;
+  btn.onclick = () => {
+    STATE.uiState = s.id;
+    if (s.id === "powerOnly") STATE.activeView = "monthly";
+    if (s.id === "ready" || s.id === "normal" || s.id === "partialWarn") STATE.activeView = "anomaly";
+    if (s.id === "normal") STATE.selectedEventId = null;
+    renderAll();
+  };
+  sb.appendChild(btn);
+});
+
+document.getElementById("keepPrior").onchange = e => { STATE.keepPrior = e.target.checked; renderAll(); };
+document.getElementById("btnErrClose").onclick = () => { STATE.uiState = STATE.keepPrior ? "ready" : "empty"; renderAll(); };
+document.getElementById("slotPower").onclick = () => triggerMockLoad(STATE.uiState === "empty" ? "powerOnly" : "ready", "発電量 CSV を結合・集計しています…");
+document.getElementById("slotWeather").onclick = () => triggerMockLoad("ready", "気象データ CSV を結合し、異常検知を実行しています…");
+document.getElementById("btnAddWeatherMock").onclick = () => triggerMockLoad("ready", "気象データ CSV を追加し、異常検知を実行しています…");
+
+document.getElementById("btnHelp").onclick = () => document.getElementById("helpPopover").classList.toggle("hidden");
+document.getElementById("btnHelpClose").onclick = () => document.getElementById("helpPopover").classList.add("hidden");
+
+document.querySelectorAll(".main-tab").forEach(btn => { btn.onclick = () => { STATE.activeView = btn.dataset.view; renderAll(); }; });
+document.querySelectorAll(".sub-tab").forEach(btn => { btn.onclick = () => { STATE.monthlySub = btn.dataset.sub; renderMonthlyView(); }; });
+
+document.querySelectorAll("#annualModeSeg button").forEach(btn => {
+  btn.onclick = () => {
+    STATE.annualMode = btn.dataset.am;
+    document.querySelectorAll("#annualModeSeg button").forEach(b => b.classList.toggle("on", b === btn));
+    renderMonthlyView();
+  };
+});
+
+document.getElementById("btnPrevMonth").onclick = () => {
+  const idx = MOCK_DATA.monthly.findIndex(r => r.ym === STATE.selectedYm);
+  if (idx > 0) { STATE.selectedYm = MOCK_DATA.monthly[idx - 1].ym; STATE.focusYear = MOCK_DATA.monthly[idx - 1].year; renderMonthlyView(); }
+};
+document.getElementById("btnNextMonth").onclick = () => {
+  const idx = MOCK_DATA.monthly.findIndex(r => r.ym === STATE.selectedYm);
+  if (idx >= 0 && idx < MOCK_DATA.monthly.length - 1) { STATE.selectedYm = MOCK_DATA.monthly[idx + 1].ym; STATE.focusYear = MOCK_DATA.monthly[idx + 1].year; renderMonthlyView(); }
+};
+document.getElementById("btnClearMonth").onclick = () => { STATE.selectedYm = null; STATE.monthlySub = "series"; renderMonthlyView(); };
+
+document.querySelectorAll("#evListFilter button").forEach(btn => {
+  btn.onclick = () => {
+    STATE.evListFilter = btn.dataset.filter;
+    document.querySelectorAll("#evListFilter button").forEach(b => b.classList.toggle("on", b === btn));
+    // 選択中イベントが新フィルタから外れた場合は閉じる
+    if (STATE.selectedEventId && !getFilteredEvents().some(e => e.id === STATE.selectedEventId)) {
+      STATE.selectedEventId = null;
+    }
+    renderEventList();
+    renderOverviewChart();
+    renderDetailPanel();
+  };
+});
+
+document.querySelectorAll("#metricSwitch button").forEach(btn => {
+  btn.onclick = () => {
+    STATE.metric = btn.dataset.metric;
+    document.querySelectorAll("#metricSwitch button").forEach(b => b.classList.toggle("on", b === btn));
+    renderOverviewChart();
+  };
+});
+document.getElementById("chkShowUp").onchange = e => { STATE.showUp = e.target.checked; renderOverviewChart(); };
+document.getElementById("chkShowWarn").onchange = e => { STATE.showWarn = e.target.checked; renderOverviewChart(); };
+document.querySelectorAll(".chk-type").forEach(chk => {
+  chk.onchange = e => {
+    if (e.target.checked) STATE.enabledTypes.add(e.target.value); else STATE.enabledTypes.delete(e.target.value);
+    renderOverviewChart();
+  };
+});
+
+document.getElementById("btnCloseD").onclick = () => { STATE.selectedEventId = null; renderEventList(); renderOverviewChart(); renderDetailPanel(); };
+document.getElementById("btnPrevEv").onclick = () => {
+  const list = getFilteredEvents();
+  const idx = list.findIndex(e => e.id === STATE.selectedEventId);
+  // 一覧は新しい順のため、古い方（時間軸の左＝前の検知）は idx + 1
+  if (idx >= 0 && idx < list.length - 1) { STATE.selectedEventId = list[idx + 1].id; renderEventList(); renderOverviewChart(); renderDetailPanel(); }
+};
+document.getElementById("btnNextEv").onclick = () => {
+  const list = getFilteredEvents();
+  const idx = list.findIndex(e => e.id === STATE.selectedEventId);
+  // 一覧は新しい順のため、新しい方（時間軸の右＝次の検知）は idx - 1
+  if (idx > 0) { STATE.selectedEventId = list[idx - 1].id; renderEventList(); renderOverviewChart(); renderDetailPanel(); }
+};
+document.querySelectorAll("#zoomMetricSwitch button").forEach(btn => {
+  btn.onclick = () => {
+    STATE.zoomMetric = btn.dataset.zm;
+    document.querySelectorAll("#zoomMetricSwitch button").forEach(b => b.classList.toggle("on", b === btn));
+    renderDetailPanel();
+  };
+});
+document.getElementById("chkZoomKwh").onchange = e => { STATE.zoomShowKwh = e.target.checked; renderDetailPanel(); };
+
+const drawer = document.getElementById("settingsDrawer");
+document.getElementById("btnSettings").onclick = () => drawer.classList.remove("hidden");
+document.getElementById("btnSettingsClose").onclick = () => drawer.classList.add("hidden");
+drawer.onclick = e => { if (e.target === drawer) drawer.classList.add("hidden"); };
+document.getElementById("btnResetCfg").onclick = () => {
+  document.getElementById("cfgKw").value = "4.41";
+  document.getElementById("cfgSlope").value = "1.5";
+  document.getElementById("cfgLat").value = "35.438";
+  document.getElementById("cfgPhase1").value = "2019–2021";
+  document.getElementById("cfgAlphaAlarm").value = "0.005";
+  document.getElementById("cfgAlphaWarn").value = "0.05";
+  document.getElementById("cfgLambda").value = "0.10";
+  document.getElementById("cfgWindow").value = "52";
+  STATE.customConfig = false;
+  showToast("既定値に戻しました");
+};
+document.getElementById("btnApplyCfg").onclick = () => {
+  drawer.classList.add("hidden");
+  STATE.customConfig = true;
+  triggerMockLoad("ready", "更新したパラメータで再計算しています…");
+};
+
+window.addEventListener("resize", () => Object.values(charts).forEach(c => c && c.resize()));
+
+renderAll();
+</script>
+</body>
+</html>
