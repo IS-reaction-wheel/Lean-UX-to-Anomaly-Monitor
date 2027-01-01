@@ -1,7 +1,7 @@
 # 機能設計書（Functional Design）
 
 > **ドキュメントの位置づけ（SSOT）**  
-> 本書は、本アプリケーションの「**システム構成・機能アーキテクチャ・データモデル（DTO 契約）・コアロジック仕様・コンポーネント設計・画面状態遷移・ユースケース／将来 API 境界**」を定義する正本（Single Source of Truth）である。  
+> 本書は、本アプリケーション（Anomaly Monitor）の「**システム構成・機能アーキテクチャ・データモデル（DTO 契約）・コアロジック仕様・コンポーネント設計・画面状態遷移・ユースケース／将来 API 境界**」を定義する正本（Single Source of Truth）である。  
 > 要求・受け入れ条件は `docs/product-requirements.md`、技術スタック・クリーンアーキテクチャの依存ルール詳細は `docs/architecture.md`、ファイル配置は `docs/repository-structure.md` を参照すること。
 
 ---
@@ -9,7 +9,7 @@
 ## 1. システム構成図
 
 本アプリケーションはローカル PC 上で単一の Python プロセス（NiceGUI / FastAPI / uvicorn）として動作し、データベースや外部 API を持たないステートレス構成である。  
-ただし**フロントエンド（Presentation 層）とバックエンド（Application / Domain / Infrastructure 層）は明確な DTO 契約とユースケース境界で疎結合に分離**する。
+**フロントエンド（Presentation 層）とバックエンド（Application / Domain / Infrastructure 層）は明確な DTO 契約とユースケース境界で疎結合に分離**する。
 
 ```mermaid
 flowchart LR
@@ -20,8 +20,8 @@ flowchart LR
     subgraph Process["ローカル Python プロセス（NiceGUI / FastAPI / uvicorn）"]
         subgraph Frontend["Presentation 層（NiceGUI UI）"]
             Page["@ui.page('/')\nDashboardState（タブ独立）"]
-            Comp["UI コンポーネント（エリア A〜E）\n@ui.refreshable"]
-            Presenter["純粋表示変換\n（ECharts オプション・色計算）"]
+            Comp["UI コンポーネント\n（A:読込 / B1-D:異常監視 / E:月次比較 / F:詳細設定）"]
+            Presenter["純粋表示変換\n（ECharts オプション・色計算・詳細診断変換）"]
         end
 
         subgraph Boundary["ユースケース境界（DTO 契約のみ）"]
@@ -29,19 +29,23 @@ flowchart LR
         end
 
         subgraph Backend["バックエンド（汎用 I/O + 固有ドメイン）"]
-            Ingest["汎用 CSV 検証・結合\n（差し替え可能な結合器）"]
-            Domain["太陽光発電ドメイン集計\n（月次・基準・12M・日次・補助・年別）"]
+            Ingest["汎用 CSV 検証・結合\n（発電量 CSV / 気象 CSV）"]
+            MonthlyDomain["既存：月次比較ドメイン\n（月次・基準・12M・日次・年別）"]
+            WeatherDomain["新規：物理モデル・季節調整ドメイン\n（理論発電量・週次効率・調和回帰 K=2）"]
+            SpcDomain["新規：SPC 異常検知ドメイン\n（逐次 T²・SS-EWMA・52週 CPD・イベント集約）"]
         end
     end
 
     UI_View <-->|"WebSocket (イベント / 差分更新)"| Page
-    UI_View -->|"HTTP POST multipart (CSV)"| Page
+    UI_View -->|"HTTP POST multipart (発電量/気象 CSV)"| Page
     Page --> Comp
     Comp --> Presenter
-    Page -->|"list[RawFileInput]"| UC
+    Page -->|"power_files, weather_files, AnalysisConfig"| UC
     UC -->|"AnalysisResult (不変DTO)"| Page
     UC --> Ingest
-    UC --> Domain
+    UC --> MonthlyDomain
+    UC --> WeatherDomain
+    UC --> SpcDomain
 ```
 
 ---
@@ -49,27 +53,51 @@ flowchart LR
 ## 2. 機能ごとのアーキテクチャ
 
 ### 2.1 汎用領域と固有領域の分離
-`ux/information-architecture.md` §2（OOUI）および FR-1〜3 の再利用要件に基づき、バックエンド機能を「**汎用データ取り込み領域**」と「**太陽光発電固有の分析領域**」に明確に分離する。
+`ux/information-architecture_anomaly.md` §2（OOUI）に基づき、バックエンド機能を「**汎用データ取り込み領域**」と「**3 つの固有ドメイン領域**」に明確に分離する。
 
-| 機能領域 | 責務 | 発電量ドメイン知識 | 流用元・方針 |
+| 機能領域 | 責務 | 発電量・SPC ドメイン知識 | 流用元・方針 |
 |:---|:---|:---|:---|
-| **汎用 CSV 取り込み・結合**（FR-1〜3, FR-6） | バイト列の拡張子・サイズ・文字コード（`utf-8-sig`）・必須列・日時・数値検証、ファイル名昇順ソート、差し替え可能な結合戦略（Strategy）による重複排除・時系列整列 | **持たない**（列名・結合ルールは設定／差し替えインターフェースで注入） | `notebook/backend_validation.ipynb` の検証・結合ロジックをインターフェース化して流用 |
-| **太陽光発電ドメイン集計**（FR-4, 5, 7〜9, 11, 12） | 結合済み時系列からの月次集計・完全月判定・同月基準レンジ・基準差・連続時系列・直近 12 か月合計・日次集計・完全日判定・補助指標（上位 N 日平均）・年別数値・前年比の算出 | **持つ**（純粋なドメインルール。UI・I/O に非依存） | `notebook/backend_validation.ipynb` の確定アルゴリズムをドメインサービスへ再構成して流用 |
-| **プレゼンテーション・UI**（エリア A〜E, FR-10） | ブラウザからのファイル受領、`run.io_bound` による非同期ユースケース実行、画面状態（`selected_ym`, `focus_year`, `active_tab`）の保持、ECharts オプション構築・ヒートマップ色計算・エラー／警告表示 | **表示変換のみ**（集計・検証ロジックは一切持たない） | `notebook/nicegui_spike.py` の描画・イベント・非同期制御パターンをコンポーネント分割して流用 |
+| **① 汎用 CSV 取り込み・結合**（FR-1〜3） | 発電量 CSV（`utf-8-sig`）および気象 CSV（`cp932`, 6 行スキップ）の拡張子・サイズ・文字コード・必須列・日時・数値検証、ファイル名昇順ソート、後勝ち重複排除・昇順整列 | **持たない**（パーサー・結合ルールはポート／戦略で分離） | 既存 `src/infrastructure/ingestion/` を拡張し、気象 CSV パーサー・結合器を独立追加 |
+| **② 既存：月次比較ドメイン**（FR-4〜6） | 結合済み 1 時間値からの月次集計・完全月判定・同月基準レンジ・±20% 基準差・連続時系列・直近 12 か月合計・日次集計・完全日判定・上位 5 日平均・年別数値・前年比 | **持つ**（UI・I/O に非依存） | 既存 `src/domain/services/` をそのまま継承 |
+| **③ 新規：物理モデル・季節調整ドメイン**（FR-7, FR-8） | 完全日×有効気象日の内部結合、Spencer＋FAO-56 解析解（$H_0, N_0$）、近藤式（$H$）、Erbs＋Liu–Jordan（$H_T$）、JIS C 8907 温度補正（$\hat{E}_t$）、完全 7 日間の週次効率 $Y_w$、Phase I 固定の調和回帰（$K=2$）乗法季節調整（$I(t_w), Y_w^{\mathrm{sa,mult}}$） | **持つ**（標準ライブラリ `math`/`calendar`/`datetime` のみで完結、外部依存ゼロ） | `notebook/weather_normalization_validation.ipynb` および `seasonal_adjustment_validation.ipynb` の検証済みアルゴリズムを純粋ドメインサービスとして移植 |
+| **④ 新規：SPC 異常検知・イベント集約ドメイン**（FR-9, FR-10, FR-12） | 逐次 $T^2$（$i \ge 10$、母数保護モード）、SS-EWMA 平均（$\lambda = 0.10$）、スライディングウィンドウ CPD 平均（既定 52 週、$m_0 = 9$、SMC 事前較正テーブル保持）の実行、確定／注意の 2 段階判定、ギャップ 2 週以内集約・CPD $\hat{\tau}$ 差 2 週以内統合、52 週詳細診断データ生成 | **持つ**（標準ライブラリ中心、UI・I/O 非依存） | `notebook/spc_anomaly_detection_validation.ipynb` および `anomaly_detection_overview.ipynb` の確定アルゴリズムをドメインサービスとして移植 |
+| **⑤ プレゼンテーション・UI**（エリア A〜F, FR-11〜15） | 2 スロット CSV 受領、`run.io_bound` 非同期実行、タブ独立の画面状態管理、2 タブ構成（異常モニタリング／月次経年比較）・52 週詳細診断展開・裏の詳細設定パネル、日常語ラベル表示と専門用語の段階開示 | **表示変換のみ**（集計・物理・SPC 計算ロジックは持たない） | 既存 `src/presentation/` のパターン＋`ux/design-mock_anomaly.html` の UI 設計をコンポーネント・Presenter に分離実装 |
 
 ### 2.2 コアロジック計算定義・境界判定ルール（確定仕様）
-`notebook/backend-validation-report.md` §4.1 で確定したバックエンドの計算仕様を以下に定義する。
 
+#### (a) 既存ベース機能（月次比較・日次詳細）
+既存実装および `notebook/backend-validation-report.md` §4.1 の確定仕様をすべて継承する。
+- **発電量 CSV 検証・結合**：拡張子 `.csv`、サイズ上限 10 MB、`utf-8-sig`、必須列（`データ日時`, `発電量(kwh)`）、日時 `%Y/%m/%d %H:%M`、非負数値チェック。ファイル名昇順・同一日時後勝ち。
+- **完全月・完全日**：完全月＝`実時間数 == 暦日数 × 24` かつ NaN なし、完全日＝`実時間数 == 24` かつ NaN なし。
+- **同月基準レンジ・±20% ヒートマップ・連続時系列・12 か月合計・上位 5 日平均・年別数値・前年比**：すべて既存仕様どおり。
+
+#### (b) 気象データ取り込み・内部結合（FR-2, FR-3）
 | 処理 | 計算定義・境界ルール |
 |:---|:---|
-| **CSV 検証・読み込み** | 拡張子 `.csv` チェック、文字コード `utf-8-sig` デコード、空ファイルチェック、必須列（`データ日時`, `発電量(kwh)`）存在チェック、日時書式 `%Y/%m/%d %H:%M` パース、発電量の数値変換・NaN/負値チェックをファイル単位で実行。不正ファイルは原因（`cause`）と対処（`fix`）を付与して除外する。 |
-| **複数 CSV 結合** | 正常ファイルを**ファイル名昇順**にソートして結合し、同一日時の重複は**後勝ち（`keep="last"`）**で排除して日時昇順に整列する（ブラウザ投入順の不定性を排除）。 |
-| **月次集計・完全月判定** | `(year, month)` ごとに `kwh` を合算。**`実時間数 == 暦日数 × 24` かつ NaN なし**を完全月（`complete = True`）とする。不完全月の `exclude_reason` は、月初 `00:00` より後開始かつ途中欠損なし＝「開始途中」、月末 `23:00` より前終了かつ途中欠損なし＝「途中まで」、それ以外＝「欠損時間あり」とする。 |
-| **同月基準レンジ・差** | 月（1〜12）ごとに全年の完全月（対象年自身を含む）から `min / med / max / n_years` を算出。`n_years >= 2` で基準成立（`has_baseline = True`）、1 年以下は基準不成立（各値 `None`）。各完全月の差は `(kwh - med) / med`（基準成立かつ `med > 0` のみ算出）。 |
-| **連続時系列・12 か月合計** | 最小年月〜最大年月の全暦月を欠けなく生成（データなし月は `kwh = None`）。`rolling_12m_kwh` は該当月を末尾とする連続 12 か月が**すべて完全月**の場合のみ合算し、それ以外は `None`。 |
-| **日次集計・完全日判定** | 日付ごとに `kwh` を合算。**`実時間数 == 24` かつ NaN なし**を完全日とする。不完全日・欠損日・期間外日は日次配列上で `None` とし、データ対象期間内（`start_date` 〜 `end_date`）の欠損・不完全日のみ日付番号を `missing_days` に格納する。 |
-| **補助指標（CR-5）** | 完全月のみ算出（不完全月は `None`）。対象月内の完全日の日別 `kwh` から上位 `N` 日（デフォルト `N = 5`、可変パラメータ）を抽出し算術平均（kWh/日）を算出。有効日数が `N` 未満なら `None`。 |
-| **年別数値・前年比** | 年間合計は 12 か月すべて完全月が揃う年のみ算出。年間前年比および月別前年比は行の前後ではなく**明示的に `year - 1` を参照**し、対象年・前年の双方が完全かつ前年 `kwh > 0` の場合のみ `(当年 - 前年) / 前年` を算出する。 |
+| **気象 CSV 検証** | 拡張子 `.csv`、サイズ上限 10 MB、`cp932` デコード、先頭 6 行スキップ後のデータ行存在チェック、必須列（`年月日`, `平均気温(℃)`, `日照時間(時間)`）存在チェック、日付パース検証。発電量 CSV が誤投入された場合は「スロット種別不一致」として明確な原因・対処を返す。 |
+| **欠損日除外・結合** | `平均気温(℃)` または `日照時間(時間)` のいずれかが NaN・数値変換不可の行は除外し、除外日数を記録する。複数ファイルはファイル名昇順で結合し、同一日付の重複は後勝ち（`keep="last"`）で排除・昇順整列する。 |
+| **発電量×気象の内部結合** | 発電量の完全日（24 時間一致）と有効気象日を日付で内部結合する。突合結果が 0 件の場合はエラーとして通知する。**完全週（7 日）判定は必ず内部結合後に実施する**（気象欠損日による週欠けを正しく除外するため）。 |
+
+#### (c) 物理モデル・週次発電効率・季節調整（FR-7, FR-8）
+| 処理 | 計算定義・境界ルール |
+|:---|:---|
+| **Step 1: 大気外日射量 $H_0$・可照時間 $N_0$** | Spencer 式（1971）による太陽赤緯 $\delta$・地心太陽距離補正係数 $E_0$ と FAO-56 日次解析解（太陽定数 $I_{\mathrm{sc}} = 1367\text{ W/m}^2$、緯度 $\phi = 35.43833^\circ$）。日照率は $s = \mathrm{clip}(N / N_0, 0, 1)$ でクランプ（冬期快晴日の微超過対策）。 |
+| **Step 2: 水平面実日射量 $H$** | 近藤ほか（1991）式：$N = 0$ のとき $H / H_0 = c (= 0.118)$、$N > 0$ のとき $H / H_0 = a + b \cdot s$（$a = 0.244, b = 0.511$）。 |
+| **Step 3: 斜面全天日射量 $H_T$** | Erbs 日次直散分離モデル（冬側 $\omega_s < 1.4208$ rad／夏側 $\omega_s \ge 1.4208$ rad・原典係数 `0.2832`、上限閾値フラット化）＋Liu–Jordan 等方性斜面日射モデル（真南向き、傾斜角 $\beta = \arctan(0.15) \approx 8.5308^\circ$、アルベド $\rho = 0.2$）。 |
+| **Step 4: 温度補正・理論発電量 $\hat{E}_t$** | JIS C 8907:2005 準拠：$T_{\mathrm{CR}} = T_{AV} + \Delta T$（$\Delta T = 21.5^\circ\text{C}$）、$K_{PT} = 1 + \alpha_{P\max}(T_{\mathrm{CR}} - T_{\mathrm{ref}})$（$\alpha_{P\max} = -0.004/\text{℃}, T_{\mathrm{ref}} = 25.0^\circ\text{C}$）、$\hat{E}_t = P_{\mathrm{AS}} \cdot (H_T \cdot K_{PT} / 3.6)$（既定 $P_{\mathrm{AS}} = 4.41\text{ kW}$）。 |
+| **週次発電効率 $Y_w$** | 月曜起算（月〜日）で 7 日間すべて揃う完全週のみ採用。週代表日は ISO 8601 準拠の木曜日 `week_mid = week_start + 3日`。$E_w = \sum E_t$、$\hat{E}_w = \sum \hat{E}_t$、$Y_w = E_w / \hat{E}_w$（和の比）。不完全週は除外し件数・リストを注記へ渡す。 |
+| **乗法季節調整（調和回帰 $K=2$）** | Phase I（既定：2019–2021 年の完全週、最小必要週数未満時は季節調整不可として理由を明示）の $\log Y_w$ に対し、通日位相 $u_w = 2\pi \cdot \mathrm{doy}(\text{week\_mid}) / 365.25$ の 1〜2 次フーリエ級数（5×5 正規方程式の最小二乗解）を学習。平年 365 日グリッド上で年平均 0 中心化した $S_{\log}(t)$ から季節指数 $I(t_w) = \exp(S_{\log}(t_w))$ を求め、$Y_w^{\mathrm{sa,mult}} = Y_w / I(t_w)$ を算出する。 |
+
+#### (d) SPC 異常検知（3 手法）・イベント集約・52 週詳細診断（FR-9, FR-10, FR-12）
+| 処理 | 計算定義・境界ルール |
+|:---|:---|
+| **共通前処理・逐次更新** | 季節調整済み週次効率 $x_i = Y_w^{\mathrm{sa,mult}}$（Phase I 開始以降の連続系列）に対し、Welford 法で逐次平均 $\bar{x}_i$・偏差平方和 $S_i^2$・不偏標準偏差 $s_i$ を更新。季節復元基準線は $\bar{x}_{i-1} \cdot I(t_w)$（初期区間は $\bar{x}_i \cdot I(t_w)$）、期待発電量は $\hat{E}_w \cdot \bar{x}_{i-1} \cdot I(t_w)$ とする。 |
+| **① 逐次 $T^2$（単発の突発値）** | $i \ge 10$ で $T_{\mathrm{SS}, i}^2 = \frac{i-1}{i}\frac{(x_i - \bar{x}_{i-1})^2}{s_{i-1}^2} \sim F_{1, i-2}$ を評価（確定 $\alpha = 0.005$／注意 $\alpha = 0.05$ の両側判定）。**母数保護モード**：確定アラートに該当した単発外れ値 1 点は、自身および後段 2 手法（SS-EWMA・CPD）の Welford 母数・統計量更新から除外する。 |
+| **② SS-EWMA 平均（長期傾向のずれ）** | $i \ge 3$ で逐次 $t$ 統計量を正規変換 $z_i = \Phi^{-1}(F_{t, i-2}(T_i))$ し、$E_i = \lambda z_i + (1 - \lambda) E_{i-1}$ を更新（既定 $\lambda = 0.10$）。既定パラメータの静的限界値（確定 $\pm 0.5608$、注意 $\pm 0.3063$）で両側判定（カスタム $\lambda$ / $\alpha$ 時は較正テーブルまたはオンデマンド較正を使用）。 |
+| **③ 52 週窓 CPD 平均（直近 1 年の水準変化）** | スライディングウィンドウ（既定 $W = 52$ 週、$m_0 = 9$、$T^2$ 除外点を除いた有効系列）上で全候補変化点 $j$ の 2 標本 $t$ 統計量最大値 $T_{\max, n}$ を算出。既定パラメータ用の SMC 事前較正済み動的限界値テーブル $h_n$ で確定（$\alpha = 0.005$）／注意（$\alpha = 0.05$）を判定し、発報時は推定変化点 $\hat{\tau}_n$ と前後 2 水準平均を算出する。カスタム窓幅・$\alpha$ 時はプリセットテーブルまたはオンデマンド較正で対応。 |
+| **イベント集約・統合** | 各手法・各判定レベル（確定／注意）・各方向（下側／上側）ごとに、**同一方向かつ発報ギャップ 2 週以内**の発報週を 1 つの `AnomalyEvent` に集約する。さらに CPD については、**同一方向かつ推定変化点 $\hat{\tau}$ の差が 2 週以内**のイベントを 1 つに統合する。 |
+| **健全性ステータス（B1）** | **直近 4 週基準の 3 段階**：直近 4 週以内に効率低下（下側・確定）イベントがあれば「直近異常中」、直近 4 週にはないが過去に下側・確定イベントがあれば「現在は正常（過去異常あり）」、全期間で 0 件なら「正常」。 |
+| **52 週詳細診断の横軸ルール（D）** | ・**水準変化（CPD）**：発報終了週を終端とする直前 52 週（変化点前後の 2 水準段差線を描画）。<br>・**傾向ずれ（SS-EWMA）**：検知開始の約 26 週前〜終了後 8〜12 週（最低 52 週、逐次基準線を描画）。<br>・**突発値（$T^2$）**：対象週の前後 26 週ずつ計 52 週（逐次基準線を描画）。<br>いずれも利用可能データ範囲の端でクリップする。 |
 
 ---
 
@@ -79,7 +107,7 @@ flowchart LR
 **対象外**：本アプリケーションはデータを永続化せず（DB レス・ローカルメモリ完結）、起動・リロードのたびに CSV を読み込む設計のため、RDB のテーブル定義および ER 図は不要とする（`docs/product-requirements.md` §6.3）。
 
 ### 3.2 インメモリ・データ契約（DTO モデル）
-バックエンド（Application 層）とフロントエンド（Presentation 層）の境界で受け渡す不変（`frozen=True`）データ契約を以下に定義する（`notebook/backend-validation-report.md` §4.2 準拠）。
+バックエンド（Application 層）とフロントエンド（Presentation 層）の境界で受け渡す不変（`frozen=True`）データ契約を以下に定義する。既存の月次比較用 DTO（`MonthlyRecord`, `MonthlyBaseline`, `ExcludedMonth`, `ContinuousPoint`, `DailyMonthDetail`, `AuxMetricPoint`, `AnnualSummary`）はそのまま維持し、**入力設定 `AnalysisConfig` と異常検知結果 `AnomalyAnalysisResult` を追加**する。
 
 ```mermaid
 classDiagram
@@ -88,10 +116,25 @@ classDiagram
         +bytes content
     }
 
+    class AnalysisConfig {
+        +float latitude_deg = 35.43833
+        +float roof_slope = 0.15
+        +float rated_capacity_kw = 4.41
+        +int phase1_start_year = 2019
+        +int phase1_end_year = 2021
+        +float alpha_alarm = 0.005
+        +float alpha_warn = 0.05
+        +float ewma_lambda = 0.10
+        +int cpd_window_weeks = 52
+        +int top_n_days = 5
+    }
+
     class AnalysisResult {
         +str status  %% "ok" | "partial" | "error"
         +list~FileValidationResult~ files
+        +list~FileValidationResult~ weather_files
         +PeriodMeta | None meta
+        +WeatherPeriodMeta | None weather_meta
         +list~int~ years
         +list~MonthlyRecord~ monthly
         +list~MonthlyBaseline~ baseline
@@ -100,99 +143,97 @@ classDiagram
         +dict~str, DailyMonthDetail~ daily
         +list~AuxMetricPoint~ aux_metric
         +list~AnnualSummary~ annual
+        +AnomalyAnalysisResult | None anomaly
         +str | None error_summary
     }
 
-    class FileValidationResult {
-        +str name
-        +str status  %% "ok" | "excluded"
-        +str | None cause
-        +str | None fix
-    }
-
-    class PeriodMeta {
+    class WeatherPeriodMeta {
         +str period_label
         +tuple~int,int,int~ start_date
         +tuple~int,int,int~ end_date
         +int file_count
         +int valid_file_count
         +int excluded_file_count
-        +int record_count
-    }
-
-    class MonthlyRecord {
-        +int year
-        +int month
-        +float kwh
-        +bool complete
-        +float | None diff_ratio
-        +float | None yoy_ratio
-    }
-
-    class MonthlyBaseline {
-        +int month
-        +float | None min_kwh
-        +float | None med_kwh
-        +float | None max_kwh
-        +int n_years
-        +bool has_baseline
-    }
-
-    class ExcludedMonth {
-        +int year
-        +int month
-        +float kwh
-        +str exclude_reason
-    }
-
-    class ContinuousPoint {
-        +str ym
-        +float | None kwh
-        +bool complete
-        +float | None rolling_12m_kwh
-    }
-
-    class DailyMonthDetail {
-        +list~float | None~ values
-        +list~int~ missing_days
-        +int top_n
-    }
-
-    class AuxMetricPoint {
-        +int year
-        +int month
-        +float | None top_n_avg
         +int valid_days
+        +int excluded_missing_days
     }
 
-    class AnnualSummary {
-        +int year
-        +int complete_months
-        +float | None annual_kwh
-        +float | None yoy_ratio
+    class AnomalyAnalysisResult {
+        +str status  %% "ok" | "insufficient_data" | "no_overlap"
+        +str | None status_message
+        +AnalysisConfig config
+        +HealthSummary summary
+        +list~WeeklyEfficiencyPoint~ weekly
+        +list~AnomalyEvent~ events
+        +int excluded_incomplete_weeks
+        +int joined_days
+        +int excluded_power_incomplete_days
+        +int excluded_weather_missing_days
     }
 
-    AnalysisResult "1" *-- "*" FileValidationResult
-    AnalysisResult "1" *-- "0..1" PeriodMeta
-    AnalysisResult "1" *-- "*" MonthlyRecord
-    AnalysisResult "1" *-- "0..12" MonthlyBaseline
-    AnalysisResult "1" *-- "*" ExcludedMonth
-    AnalysisResult "1" *-- "*" ContinuousPoint
-    AnalysisResult "1" *-- "*" DailyMonthDetail
-    AnalysisResult "1" *-- "*" AuxMetricPoint
-    AnalysisResult "1" *-- "*" AnnualSummary
+    class HealthSummary {
+        +str health_state  %% "active_anomaly" | "past_anomaly" | "normal"
+        +str period_label
+        +int complete_weeks
+        +str phase1_label
+        +float | None latest_efficiency
+        +float | None latest_baseline_efficiency
+        +float | None latest_diff_pt
+        +int lower_alarm_count
+        +int lower_t2_count
+        +int lower_ewma_count
+        +int lower_cpd_count
+    }
+
+    class WeeklyEfficiencyPoint {
+        +str week_mid_date
+        +str week_start_date
+        +float actual_kwh
+        +float theoretical_kwh
+        +float efficiency
+        +float | None seasonal_index
+        +float | None sa_efficiency
+        +float | None baseline_sa_efficiency
+        +float | None baseline_restored_efficiency
+        +float | None expected_kwh
+        +bool is_phase1
+        +bool is_t2_excluded
+    }
+
+    class AnomalyEvent {
+        +str event_id
+        +str method  %% "t2" | "ewma" | "cpd"
+        +str direction  %% "lower" | "upper"
+        +str level  %% "alarm" | "warn"
+        +str start_date
+        +str end_date
+        +int span_weeks
+        +str | None tau_date
+        +float | None pre_level_sa
+        +float | None post_level_sa
+        +float | None diff_pt
+        +float | None diff_kwh
+        +list~str~ week_dates
+    }
+
+    AnalysisResult "1" *-- "0..1" WeatherPeriodMeta
+    AnalysisResult "1" *-- "0..1" AnomalyAnalysisResult
+    AnomalyAnalysisResult "1" *-- "1" AnalysisConfig
+    AnomalyAnalysisResult "1" *-- "1" HealthSummary
+    AnomalyAnalysisResult "1" *-- "*" WeeklyEfficiencyPoint
+    AnomalyAnalysisResult "1" *-- "*" AnomalyEvent
 ```
 
-#### エラー種別と原因・対処マッピング（CR-11）
+#### エラー種別と原因・対処マッピング（CR-13）
+既存のエラーマッピング（サイズ超過、CSV 以外、フォルダ内 CSV なし、UTF-8 文字コード不正、空ファイル、発電量必須列不足、日時・数値不正）に加え、気象データ・異常検知固有の以下を追加する。
+
 | エラー種別 | 検知層 | `cause`（原因の例） | `fix`（対処の例） |
 |:---|:---|:---|:---|
-| サイズ上限超過（> 10 MB） | Presentation (`ui.upload`) | ファイルサイズが上限（10 MB）を超えています | 1 年単位で出力された発電量 CSV を指定してください |
-| CSV 以外のファイル | Infrastructure（検証器） | CSV 以外のファイル形式です | `.csv` 形式のファイルを選択してください |
-| フォルダ内 CSV なし | Application（ユースケース） | 読み込み対象の CSV ファイルが見つかりません | CSV が保存されたフォルダまたはファイルを指定してください |
-| 文字コード不正 | Infrastructure（検証器） | UTF-8 として読み込めません | スマホアプリから出力した元の CSV（UTF-8 / BOM 付き）を使用してください |
-| 空ファイル | Infrastructure（検証器） | データ行が存在しない空のファイルです | データが含まれる CSV ファイルを指定してください |
-| 必須列不足 | Infrastructure（検証器） | 必須列（`データ日時`, `発電量(kwh)`）が不足しています | 太陽光発電量の CSV ファイルか確認してください |
-| 日時・数値形式不正 | Infrastructure（検証器） | 日時形式（`YYYY/MM/DD HH:MM`）または発電量数値が不正です | 手動編集されていない元の CSV を使用してください |
+| スロット種別不一致（発電量→気象／気象→発電量） | Infrastructure（検証器） | 指定されたスロットとは異なる種別の CSV です | 発電量 CSV は左スロット、気象庁 CSV は右スロットへ投入してください |
+| 気象 CSV 文字コード不正 | Infrastructure（検証器） | Shift_JIS（CP932）として読み込めません | 気象庁サイトからダウンロードした元の CSV（Shift_JIS）を使用してください |
+| 気象 CSV 必須列不足・ヘッダ不正 | Infrastructure（検証器） | 必須列（`年月日`, `平均気温(℃)`, `日照時間(時間)`）が見つかりません | 横浜地方気象台の日別データ CSV（先頭 6 行ヘッダ形式）か確認してください |
+| 日付結合結果 0 件 | Application（ユースケース） | 発電量データと気象データで重複する日付がありません | 同じ年の発電量 CSV と気象データ CSV を組み合わせて読み込んでください |
+| Phase I 期間不足／週数不足 | Domain / Application | 季節調整の基準期間（Phase I）または監視点数が不足しています | 基準期間の CSV を追加するか、詳細設定で基準期間を調整してください |
 
 ---
 
@@ -203,50 +244,55 @@ classDiagram
 ```mermaid
 flowchart LR
     User(("設備所有者"))
-    UC1["複数年 CSV を読み込む\n（D&D / フォルダ指定）"]
-    UC2["月次発電量を年別比較する\n（基準レンジ / ヒートマップ）"]
-    UC3["長期推移を確認する\n（全期間月次 / 12か月合計）"]
-    UC4["選択月の日次詳細を確認する\n（日別推移 / 上位5日平均）"]
-    UC5["年別数値・前年比を確認する"]
+    UC1["複数年の発電量・気象 CSV を読み込む\n（2スロット D&D / フォルダ指定）"]
+    UC2["設備健全性サマリーと\n要確認イベント一覧を確認する"]
+    UC3["週次発電効率と 3 種別イベント帯を\n全体タイムラインで俯瞰する"]
+    UC4["選択イベントを 52 週詳細診断で\n深掘りし定量差を確認する"]
+    UC5["月次発電量の経年比較・\n長期推移・日次詳細を確認する"]
+    UC6["詳細設定パネルで前提・\nパラメータを変更し再計算する"]
 
     User --> UC1
     User --> UC2
     User --> UC3
     User --> UC4
     User --> UC5
+    User --> UC6
 ```
 
 ### 4.2 画面状態遷移図
-`ux/information-architecture.md` §1・§4 に基づく 1 画面完結の状態遷移を以下に示す。
+`ux/information-architecture_anomaly.md` §1・§4 に基づく 1 画面完結（2 タブ＋裏設定パネル）の状態遷移を以下に示す。
 
 ```mermaid
 stateDiagram-v2
     [*] --> Empty: 起動 / リロード
-    Empty --> Loading: CSV 投入（D&D / ファイル / フォルダ）
-    Loading --> Ready: 全件正常（status="ok"）
-    Loading --> ReadyWithWarning: 一部除外（status="partial"）
+    Empty --> Loading: CSV 投入（発電量＋気象 / 発電量のみ）
+    Loading --> ReadyAnomaly: 両方正常（status="ok" / "partial"）
+    Loading --> ReadyPowerOnly: 発電量のみ正常（気象未投入）
     Loading --> Empty: 全件失敗（既存結果なし）+ エラー通知
-    Loading --> Ready: 全件失敗（既存結果あり）+ エラー通知（既存維持）
+    Loading --> ReadyAnomaly: 全件失敗（既存結果あり）+ エラー維持
 
-    Ready --> Loading: CSV 再投入
-    ReadyWithWarning --> Loading: CSV 再投入
+    ReadyPowerOnly --> Loading: 気象 CSV 追加 / CSV 差し替え
+    ReadyAnomaly --> Loading: CSV 差し替え / 設定適用して再計算
 
-    state Ready {
-        [*] --> TabC: 既定（全期間連続時系列）
-        TabC --> TabD: 月次比較 B で年月を選択
-        TabD --> TabC: 選択解除 / タブ切替
-        TabC --> TabE: タブ切替（年別数値）
-        TabE --> TabC: タブ切替
-        TabE --> TabD: 月次比較 B で年月を選択
+    state ReadyAnomaly {
+        [*] --> TabAnomaly: 既定（タブ 1：異常モニタリング B1/B2/C）
+        TabAnomaly --> DrilldownD: イベント選択（C 直下に D 展開）
+        DrilldownD --> TabAnomaly: 閉じる / 選択解除
+        TabAnomaly --> TabMonthly: タブ 2 切替（月次経年比較 E）
+        DrilldownD --> TabMonthly: タブ 2 切替
+        TabMonthly --> TabAnomaly: タブ 1 切替
+        TabAnomaly --> SettingsF: ヘッダー詳細設定ボタン
+        SettingsF --> TabAnomaly: 閉じる
     }
 ```
 
-### 4.3 ワイヤーフレーム参照
-画面レイアウト・エリア配置（A〜E）および視覚仕様は、上流 UX 工程の成果物を正とする。
-- メイン画面（Ready）：`ux/wireframe-01-ready.drawio.svg`
-- 状態バリエーション（Empty / Loading / Error / Warning）：`ux/wireframe-02-states.drawio.svg`
-- 深掘り（日次ドリルダウン D / 年別数値 E）：`ux/wireframe-03-drilldown.drawio.svg`
-- 表層デザインモック：`ux/design-mock.html`（プレビュー：`ux/design-mock.png`）
+### 4.3 ワイヤーフレーム・デザインモック参照
+画面レイアウト・エリア配置（`A`〜`F`）および視覚仕様は、上流 UX 工程の成果物を正とする。
+- メイン画面（Ready：異常モニタリング）：`ux/wireframe-01-ready_anomaly.drawio`
+- 状態バリエーション（Empty / 発電量のみ / Error・一部除外）：`ux/wireframe-02-states_anomaly.drawio`
+- イベント詳細診断（52 週ズーム）＋裏の詳細設定：`ux/wireframe-03-drilldown_anomaly.drawio`
+- 月次経年比較タブ（既存ベース機能）：`ux/wireframe-04-monthly_anomaly.drawio`
+- 表層デザインモック：`ux/design-mock_anomaly.html`
 
 ---
 
@@ -257,36 +303,45 @@ stateDiagram-v2
 
 | 状態フィールド | 型 | 初期値 | 役割 |
 |:---|:---|:---|:---|
-| `result` | `AnalysisResult \| None` | `None` | バックエンドから返却された最新の集計結果（全件失敗時は破棄せず維持） |
+| `power_files` / `weather_files` | `list[RawFileInput]` | `[]` | 再計算（詳細設定変更・片側追加投入）用にセッション内で保持する投入済みファイル群 |
+| `config` | `AnalysisConfig` | 既定値 | 現在の解析設定プロファイル（カスタム変更有無の判定にも使用） |
+| `result` | `AnalysisResult \| None` | `None` | バックエンドから返却された最新の解析結果（全件失敗時は破棄せず維持） |
 | `is_loading` | `bool` | `False` | 非同期処理中フラグ（Loading 表示・二重投入防止） |
-| `last_error` | `str \| None` | `None` | 全件失敗時またはサイズ超過時のエラー通知メッセージ |
-| `focus_year` | `int \| None` | `None` | B(a) で折れ線強調する対象年（既定は最新年） |
-| `selected_ym` | `tuple[int, int] \| None` | `None` | 画面全体で共有する単一の選択年月（`None` は未選択） |
-| `active_tab` | `Literal["c", "d", "e"]` | `"c"` | 詳細パネルの表示タブ |
-| `show_monthly_series` | `bool` | `True` | C の月次系列表示フラグ |
-| `show_rolling_12m` | `bool` | `True` | C の直近 12 か月合計系列表示フラグ |
+| `last_error` | `str \| None` | `None` | 全件失敗時・結合 0 件時・サイズ超過時のエラー通知メッセージ |
+| `active_view` | `Literal["anomaly", "monthly"]` | `"anomaly"` | トップレベルの 2 ビュー切替タブ（発電量のみ投入時は自動で `"monthly"`） |
+| `selected_event_id` | `str \| None` | `None` | 異常モニタリング側で選択中のイベント ID（`None` 時は D 非表示） |
+| `efficiency_mode` | `Literal["raw", "sa"]` | `"raw"` | C の指標切替（既定：未調整 $Y_w$＋季節復元基準線／切替：季節調整後 $Y_w^{\mathrm{sa,mult}}$） |
+| `drilldown_efficiency_mode` | `Literal["sa", "raw"]` | `"sa"` | D の 52 週ズーム指標切替（既定：季節調整後／切替：未調整） |
+| `show_upper_events` | `bool` | `False` | 上振れ（上側イベント）の表示 ON/OFF（既定 OFF） |
+| `show_warn_level` | `bool` | `False` | 注意レベル（$\alpha = 0.05$）の表示 ON/OFF（既定 OFF） |
+| `event_list_filter` | `Literal["lower_only", "all"]` | `"lower_only"` | B2 イベント一覧のフィルタ（低下のみ／すべて） |
+| `enabled_methods` | `set[Literal["t2", "ewma", "cpd"]]` | `{"t2", "ewma", "cpd"}` | C の 3 種別イベント帯フィルタ |
+| `settings_open` | `bool` | `False` | F 詳細設定ドロワーの開閉状態 |
+| `focus_year` / `selected_ym` / `active_tab` / `show_monthly_series` / `show_rolling_12m` | 既存と同じ | 既存と同じ | E（月次経年比較タブ）側の独立した選択状態（異常モニタリング側と干渉させない） |
 
-### 5.2 UI コンポーネント構成（エリア A〜E）
+### 5.2 UI コンポーネント構成（エリア A〜F）
 
-| エリア | コンポーネント | 再描画単位 | 主な責務と採用パターン（`frontend-validation-report.md` 確定） |
+| エリア | コンポーネント | 再描画単位 | 主な責務と採用パターン |
 |:---|:---|:---|:---|
-| **A** | `upload_area` | `@ui.refreshable` | ・非表示の `ui.upload(multiple=True, auto_upload=True, max_file_size=10MB)` を保持し、D&D・ファイル選択・フォルダ選択（非表示 `<input webkitdirectory>` → `qRef.addFiles()`）を単一の `on_multi_upload` へ合流。<br>・Empty 時は大型 D&D 枠＋使い方案内（CR-10：フォルダ選択時のブラウザ確認ダイアログ補足を含む）、Ready 時は 1 行コンパクトバー＋読込サマリ（CR-8）を表示。<br>・一部除外時は「結果に欠けがあります」の閉じられない常時警告バーと除外詳細を表示。 |
-| **B** | `monthly_comparison` | `@ui.refreshable` | ・**常時表示の主役エリア**（45:55 の 2 カラム構成）。<br>・**B(a) 基準レンジ図**：`ui.echart`（バンド＋中央値破線＋他年散布＋注目年折れ線）。点クリックで `selected_ym` 更新。<br>・**B(b) 年×月ヒートマップ**：`ui.element('table')` + Tailwind + `.on('click')`（XSS 安全）。セル値は kWh 絶対値、背景色は基準中央値との差（±20% 飽和、色覚バリアフリー発散配色）。年ラベルクリックで `focus_year` 切替、セルクリックで `selected_ym` 更新＋D タブへ自動遷移。<br>・下端に天候注意書き（CR-12）と除外月の折りたたみ注記（CR-7）を配置。 |
-| **C** | `continuous_chart` | `@ui.refreshable` | ・`ui.echart` による二軸併記（左軸：月次 kWh、右軸：直近 12 か月合計 kWh/年）。<br>・右軸はゼロ起点非強制＋`scale: true` 自動フィット。12 か月合計が全件 `None` の場合は右軸 `show: False` かつ算出不可注記を表示。<br>・`selected_ym` に連動して縦線（`markLine`）を表示。 |
-| **D** | `daily_drilldown` | `@ui.refreshable` | ・左：選択月の日別棒グラフ（上位 5 日強調、不完全日・欠損日は `null`＋`missing_days` 注記）。<br>・右：選択月の全年における補助指標（上位 5 日平均 kWh/日）推移（選択年を強調、補助指標特化の簡潔な注記を配置）。<br>・［選択解除］操作で `selected_ym = None` とし C タブへ戻す。 |
-| **E** | `annual_table` | `@ui.refreshable` | ・年別集計表（年間合計、前年比、完全月数）および月別数値・前年比の確認テーブル。 |
+| **A** | `upload_area` | `@ui.refreshable` | ・**2 スロット読み込み口**（①発電量 CSV／②気象データ CSV）：各スロット独立の非表示 `ui.upload(multiple=True, auto_upload=True, max_file_size=10MB)` と D&D・ファイル選択・フォルダ選択（`<input webkitdirectory>` → `qRef.addFiles()`）を保持。<br>・Empty 時は 2 スロット大型枠＋使い方案内（CR-11）、Ready 時はコンパクトバー（各スロットの件数・期間、使い方ボタン、詳細設定ボタン）＋カスタム設定バッジ。<br>・一部除外時は「一部ファイルを除外して表示中（結果に欠けあり）」の閉じられない警告バナーを常時表示。 |
+| **B1** | `health_summary` | `@ui.refreshable` | ・異常モニタリング上部のサマリーカード：対象期間・完全週数・Phase I 期間、最新週効率と基準差（pt）、効率低下確定件数（3 種別内訳）、現在の状態バッジ（直近 4 週基準の 3 段階）。 |
+| **B2** | `anomaly_event_list` | `@ui.refreshable` | ・異常モニタリング左ペイン：集約・統合済み検知区間の**時間順（新しい順）**リスト（低下のみ／すべて切替）。日常語種別ラベル（`単発の突発値`／`長期傾向のずれ`／`直近 1 年の水準変化`）、状態バッジ、期間・継続週数・基準差を表示。選択で C のハイライトと D の展開へ連動（選択項目が C で非表示設定なら自動で該当フィルタを ON に同期）。 |
+| **C** | `efficiency_timeline` | `@ui.refreshable` | ・異常モニタリング右ペイン：表示切替バー（未調整／季節調整後、上振れ ON/OFF、注意レベル ON/OFF、3 種別フィルタ）、色凡例（赤＝効率低下／黄＝注意／青＝上振れ）、`ui.echart` による週次発電効率グラフ＋直下に密着する 3 種別イベント帯、ホバー数値詳細（実発電量・期待発電量・差分・効率差）。<br>・下端に判断上の注意書き（CR-10）、除外データ注記（折りたたみ、CR-8）、読み方ガイド（展開式、CR-12：ここで初めて専門名 $T^2$/SS-EWMA/CPD を補足開示）。 |
+| **D** | `anomaly_drilldown` | `@ui.refreshable` | ・イベント選択時、C の直下に展開する詳細診断エリア：ヘッダー（種別・期間・変化点・前後イベント移動ボタン・閉じるボタン）、52 週ズーム `ui.echart`（既定：季節調整後、CPD は 2 水準段差線・SS-EWMA/$T^2$ は逐次基準線を描き分け、Y 軸上限自動スケール、実発電量重ね表示、継続異常帯＋除外突発値マーカー）、定量影響カード（期待発電量差 kWh・効率差 pt・計算定義折りたたみ）、3 種別の因果メモ（統計的根拠の折りたたみ付き）。 |
+| **E** | 既存 4 コンポーネント（`monthly_comparison`, `continuous_chart`, `daily_drilldown`, `annual_table`） | `@ui.refreshable` | ・タブ 2（月次経年比較）内に既存構成をそのまま配置。発電量 CSV のみ投入時は自動でタブ 2 を表示し、タブ 1 には気象データ追加案内を表示。 |
+| **F** | `settings_drawer` | `@ui.refreshable` | ・ヘッダー右端の歯車ボタンで開閉する右ドロワー：設備定数（定格容量・屋根勾配・緯度）、Phase I 期間（開始年〜終了年）、SPC パラメータ（確定 $\alpha$・注意 $\alpha$・$\lambda$・CPD 窓幅）、［既定値に戻す］・［適用して再計算］ボタン。 |
 
 ### 5.3 非同期実行とクライアント生存ガード
-- ファイル受領後、`is_loading = True` にして UI をリフレッシュし、`await run.io_bound(use_case.execute, raw_files)` でバックエンドを実行する。
-- `try / finally` で `is_loading = False` を確実に復元し、`await` 後のすべての UI 操作（`ui.notify`, `.refresh()`, `.update()`, `upload.reset()`）は `@ui.page` で受け取った `client: Client` に対して `if not client.is_deleted: with client:` の中で実行する（スロット削除例外・処理中リロード例外の防止）。
-- ECharts オプション構築関数（`build_chart_*_options`）およびヒートマップ色計算関数は NiceGUI インスタンスに依存しない**純粋関数**として分離し、`pytest` で直接単体テスト可能とする。
+- ファイル受領または詳細設定の「適用して再計算」後、`is_loading = True` にして UI をリフレッシュし、`await run.io_bound(use_case.execute, ...)` でバックエンドを実行する。
+- `try / finally` で `is_loading = False` を確実に復元し、`await` 後のすべての UI 操作は `@ui.page` で受け取った `client: Client` に対して `if not client.is_deleted: with client:` の中で実行する（スロット削除例外・処理中リロード例外の防止）。
+- ECharts オプション構築関数（タイムライン・52 週詳細診断・既存 4 グラフ）および表示変換関数（日常語ラベル変換・ヒートマップ色計算・52 週スライス整形）はすべて NiceGUI インスタンスに依存しない**純粋関数（`presenters/`）**として分離し、`pytest` で単体テストする。
 
 ---
 
 ## 6. ユースケース境界および将来 API 設計
 
 ### 6.1 現行のユースケース境界（単一プロセス内呼び出し）
-Presentation 層が呼び出すバックエンドのエントリポイントは、原則として単一のユースケースインターフェースに限定する。
+Presentation 層が呼び出すバックエンドのエントリポイントは、引き続き単一のユースケースインターフェースに限定する。
 
 ```python
 # Application 層エントリポイント（契約イメージ）
@@ -295,16 +350,19 @@ class AnalyzeSolarDataUseCase:
         self,
         raw_files: Sequence[RawFileInput],
         *,
+        weather_files: Sequence[RawFileInput] = (),
+        config: AnalysisConfig | None = None,
         top_n_days: int = 5,
     ) -> AnalysisResult: ...
 ```
+※ 既存の呼び出しシグネチャ（`raw_files`, `top_n_days`）との後方互換性を維持しつつ、`weather_files` と `config` を拡張引数として受け取る。
 
 ### 6.2 将来バックエンドを API 化・別プロセス化する場合のマッピング方針
-本アプリでは現時点で REST API サーバーの構築は行わないが、上記の疎結合境界を維持することで、将来的な分離時には以下の 1 エンドポイントで無修正移行できる設計とする。
+現時点で REST API サーバー構築は行わないが、上記の疎結合境界を維持することで、将来的な分離時には以下の 1 エンドポイントで無修正移行できる設計とする。
 
 | 項目 | 将来 API マッピング案 |
 |:---|:---|
 | エンドポイント | `POST /api/v1/solar/analyze` |
-| リクエスト | `multipart/form-data`（`files[]`: CSV ファイル群、`top_n_days`: 任意整数デフォルト 5） |
-| レスポンス（200 OK） | `AnalysisResult` の JSON シリアライズ（`status`: `"ok" \| "partial" \| "error"`） |
+| リクエスト | `multipart/form-data`（`power_files[]`: 発電量 CSV 群、`weather_files[]`: 気象 CSV 群（任意）、`config`: `AnalysisConfig` JSON（任意）） |
+| レスポンス（200 OK） | `AnalysisResult` の JSON シリアライズ（`status`: `"ok" \| "partial" \| "error"`、`anomaly`: 気象未投入時は `null`） |
 | 再利用範囲 | `Domain` / `Application` / `Infrastructure` 層および `tests/` のバックエンドテスト一式を無修正で再利用可能 |
