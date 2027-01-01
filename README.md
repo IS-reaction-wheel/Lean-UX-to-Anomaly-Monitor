@@ -10,7 +10,7 @@
 [![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)
 
 ## 開発の進め方
-- [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)に対する機能追加として、異常検知を実装する。
+- ｃする機能追加として、異常検知を実装する。
     > 仕様駆動開発のドキュメント一式（永続的ドキュメント、ステアリングファイル, UX など設計書、バックエンド確認用 `notebook` など）、`src`/`test` コードを引き継いで実装を行う。
 
 ## 目標と実行結果
@@ -48,7 +48,7 @@
     - [**上記を整理した異常検知可視化のユースケース例**](notebook/anomaly_detection_overview.ipynb)[（指示プロンプト）](prompts_SDD/create_anomaly_detection_overview.md)
         > ただし、まだ、図が直感的に読み取りにくいので、後段の UI 設計パートでのブラッシュアップが必要。
 4. VS Code 内での Lean UX キャンバスの作成。
-    - TBD。
+    - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、[Lean UX キャンバス](ux/lean-ux-canvas_anomaly.md)を作成。
 5. UI の要件定義と情報設計。
     - TBD
 6. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)の作成。
