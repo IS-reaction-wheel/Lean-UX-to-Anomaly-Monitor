@@ -14,10 +14,10 @@
    - `Domain` 層（標準ライブラリのみ・外部依存ゼロ）：
      - ドメイン値オブジェクト拡張（`DailyWeatherRecord`, `DailyPowerRecord`, `JoinedDailyRecord`, `WeeklyEfficiencyRecord` 等）。
      - 物理モデル・週次発電効率算出（`weather_normalizer.py`：Spencer＋FAO-56、近藤式、Erbs＋Liu–Jordan、JIS C 8907、内部結合後の完全 7 日間判定）。
-     - 季節調整（`seasonal_adjuster.py`：Phase I 固定の調和回帰 $K=2$、5×5 正規方程式、365 日グリッド年平均 0 中心化、乗法季節調整）。
-     - 統計分布・SMC 事前較正テーブル（`stat_distributions.py`：標準ライブラリ `math` による $t$ 分布 CDF/逆 CDF・標準正規逆 CDF・CPD 動的限界値テーブル）。
-     - SPC 異常検知 3 手法（`spc_detector.py`：逐次 $T^2$ 母数保護・SS-EWMA 平均・52 週窓 CPD 平均）。
-     - イベント集約・健全性判定（`event_aggregator.py`：ギャップ 2 週集約、CPD $\hat{\tau}$ 差 2 週統合、直近 4 週基準 3 段階ステータス）。
+     - 季節調整（`seasonal_adjuster.py`：Phase I 固定の調和回帰 $`K=2`$、5×5 正規方程式、365 日グリッド年平均 0 中心化、乗法季節調整）。
+     - 統計分布・SMC 事前較正テーブル（`stat_distributions.py`：標準ライブラリ `math` による $`t`$ 分布 CDF/逆 CDF・標準正規逆 CDF・CPD 動的限界値テーブル）。
+     - SPC 異常検知 3 手法（`spc_detector.py`：逐次 $`T^2`$ 母数保護・SS-EWMA 平均・52 週窓 CPD 平均）。
+     - イベント集約・健全性判定（`event_aggregator.py`：ギャップ 2 週集約、CPD $`\hat{\tau}`$ 差 2 週統合、直近 4 週基準 3 段階ステータス）。
    - `Application` 層：
      - DTO 拡張（`AnalysisConfig`, `WeatherPeriodMeta`, `AnomalyAnalysisResult`, `HealthSummary`, `WeeklyEfficiencyPoint`, `AnomalyEvent`、既存 `AnalysisResult` 後方互換維持）。
      - 抽象ポート拡張（`WeatherCsvParserPort`, `WeatherSeriesMergerPort`）。
@@ -57,7 +57,7 @@
    - `uv run ruff format --check src tests app`
    - `uv run mypy src tests app`
    - `uv run pytest`
-4. **実データ非依存テスト＋実データ整合検証**：`data/` が存在しない環境でも単体テストが全件成功し、ローカルに `data/power_generation/`・`data/weather_yokohama/` が存在する場合は実データ E2E テストで検証レポートと整合する結果（完全日 3,001 日、完全週 427 週、逐次 $T^2$ 除外 5 点等）を確認すること。
+4. **実データ非依存テスト＋実データ整合検証**：`data/` が存在しない環境でも単体テストが全件成功し、ローカルに `data/power_generation/`・`data/weather_yokohama/` が存在する場合は実データ E2E テストで検証レポートと整合する結果（完全日 3,001 日、完全週 427 週、逐次 $`T^2`$ 除外 5 点等）を確認すること。
 5. **ローカル実機確認準備**：`uv run python app/main.py` で正常起動し、Microsoft Edge 上で実機確認チェックリストを実施できる状態であること。
 
 ---

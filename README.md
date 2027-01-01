@@ -20,13 +20,13 @@
     > ロジックの詳細は [`notebook`](notebook/weather_normalization_validation.ipynb) 参照。
 
     > 確認結果は[レポート](notebook/weather-normalization-validation-report.md)を参照。
-    - 水平面・大気外全天日射量 $H_0$ と可照時間 $N_0$ の理論値計算。
+    - 水平面・大気外全天日射量 $`H_0`$ と可照時間 $`N_0`$ の理論値計算。
         > 太陽位置・大気外日射の理論値計算は Spencer 式（1971）を使用。その日次積分は解析解による。
-    - 日照率から水平面実日射量 $H$ への補正。
+    - 日照率から水平面実日射量 $`H`$ への補正。
         > 近藤ほか（1991）（参考文献 5）を使用。
-    - 太陽光パネル設置角度に対する斜面全天日射量 $H_T$ の計算。
+    - 太陽光パネル設置角度に対する斜面全天日射量 $`H_T`$ の計算。
         > Erbs 日次直散分離モデル + Liu–Jordan 等方性斜面日射モデルを使用。
-    - 太陽光発電量の温度補正値 $\hat{E}$ の計算。
+    - 太陽光発電量の温度補正値 $`\hat{E}`$ の計算。
         > JIS C 8907 による。
     > 各種グラフを整理したところ、太陽光発電設備の健全性確認（異常検知）としては、週次で**発電効率 = 発電量実測 / 理論値**をモニタリングすることが良さそう。日次に対しては 7日平均で外乱ノイズを抑制する形になる。なお、月次モニタリングでは検出が遅すぎる。
 
@@ -35,14 +35,14 @@
     - 検討の結果、調和回帰（次数2）での乗法季節調整を採用する。
         > [指示プロンプト](prompts_SDD/create_seasonal_adjustment_validation.md), [`notebook`](notebook/seasonal_adjustment_validation.ipynb), [レポート](notebook/seasonal-adjustment-validation-report.md)。
 3. `notebook` による異常検知アルゴリズムの動作確認。
-    - $T^2$ 統計量（$T^2$）, Self-Starting EWMA（SS-EWMA）, Change-Point Detection（CPD）を試行。
+    - $`T^2`$ 統計量（ $`T^2`$ ）, Self-Starting EWMA（SS-EWMA）, Change-Point Detection（CPD）を試行。
     - 逐次平均、逐次分散値を基準に、異常の有無をオンライン検知する。
     - 確認の結果、いずれも異常検知アルゴリズムとして採用する。それぞれ役割が異なる。
         > [指示プロンプト-1](prompts_SDD/create_spc_validation.md), [指示プロンプト-2](prompts_SDD/mod_spc_validation.md), [`notebook`](notebook/spc_anomaly_detection_validation.ipynb), [レポート](notebook/spc-anomaly-detection-validation-report.md)。
-        - **$T^2$：今この 1 点だけ変**
+        - **$`T^2`$：今この 1 点だけ変**
           > 全期間を通した基準（逐次平均値など）に対して、今が外れ値かどうかを判定する。
         - **SS-EWMA：いつもと違う**
-          > 全期間を通した基準（逐次平均値など）に対して、直近の所定期間（平滑化係数 $\lambda$ で調整）の傾向がずれているかを判定する。
+          > 全期間を通した基準（逐次平均値など）に対して、直近の所定期間（平滑化係数 $`\lambda`$ で調整）の傾向がずれているかを判定する。
         - **CPD：少し前と今が違う**
           > 設定したスライディング窓の区間内で、データがシフトしているか ≒ 前半と後半の 2 水準（2水準の平均値）に分けられるかを判定する。
     - [**上記を整理した異常検知可視化のユースケース例**](notebook/anomaly_detection_overview.ipynb)[（指示プロンプト）](prompts_SDD/create_anomaly_detection_overview.md)
@@ -74,7 +74,7 @@
 |ux/|Lean UX, 要件定義, 情報設計, デザインモック|-|
 |README.md|本リポジトリの概要|-|
 
-> `dummy_data/` には、アプリの動作をお試し頂くための 2019〜2025 年の合成サンプルデータ（`power_generation/`：発電量 CSV 7 ファイル、`weather_yokohama/`：気象 CSV 7 ファイル）を置いています。既定の基準期間（Phase I: 2019〜2021 年）および Phase II（2022〜2025 年）の擬似異常シナリオ（$T^2$・SS-EWMA・CPD の各検知パターン）を含んでおり、設定変更なしで異常モニタリングと月次経年比較の両方を体験できます。なお、発電量 CSV では `発電量(kwh)` のみを使用するため、`消費量(kwh)`・`売電量(kwh)`・`買電量(kwh)` は一律 `0.00` としています。
+> `dummy_data/` には、アプリの動作をお試し頂くための 2019〜2025 年の合成サンプルデータ（`power_generation/`：発電量 CSV 7 ファイル、`weather_yokohama/`：気象 CSV 7 ファイル）を置いています。既定の基準期間（Phase I: 2019〜2021 年）および Phase II（2022〜2025 年）の擬似異常シナリオ（$`T^2`$・SS-EWMA・CPD の各検知パターン）を含んでおり、設定変更なしで異常モニタリングと月次経年比較の両方を体験できます。なお、発電量 CSV では `発電量(kwh)` のみを使用するため、`消費量(kwh)`・`売電量(kwh)`・`買電量(kwh)` は一律 `0.00` としています。
 
 ## 環境
 - 開発環境：Windows / Python / VS Code / Antigravity
@@ -116,17 +116,17 @@ uv run --isolated --no-dev --with pyinstaller pyinstaller `
 
 ### 太陽光発電量のドメイン情報
 
-#### 水平面・大気外全天日射量 $H_0$ と可照時間 $N_0$ の理論値計算
+#### 水平面・大気外全天日射量 $`H_0`$ と可照時間 $`N_0`$ の理論値計算
 2. [NOAA Global Monitoring Laboratory, "General Solar Position Calculations" (solareqns.PDF)](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)
-    > 太陽赤緯 $\delta$ および年角 $\Gamma$ の式。ページ階層：[NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/) → [Solar Calculator Links](https://gml.noaa.gov/grad/solcalc/sollinks.html) → Low Accuracy Equations in PDF format（[solareqns.PDF](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)）。
+    > 太陽赤緯 $`\delta`$ および年角 $`\Gamma`$ の式。ページ階層：[NOAA Solar Calculator](https://gml.noaa.gov/grad/solcalc/) → [Solar Calculator Links](https://gml.noaa.gov/grad/solcalc/sollinks.html) → Low Accuracy Equations in PDF format（[solareqns.PDF](https://gml.noaa.gov/grad/solcalc/solareqns.PDF)）。
 3. [Bird, Richard E., and Carol Riordan. "Simple solar spectral model for direct and diffuse irradiance on horizontal and tilted planes at the earth's surface for cloudless atmospheres." Journal of climate and applied meteorology (1986): 87-97.](https://journals.ametsoc.org/view/journals/apme/25/1/1520-0450_1986_025_0087_sssmfd_2_0_co_2.xml)（NREL 技術レポート [SERI/TR-215-2436, 1984](https://digital.library.unt.edu/ark:/67531/metadc1101066/)）
-    > 地心太陽距離補正係数 $E_0 = (r_0 / r)^2$ の式。
+    > 地心太陽距離補正係数 $`E_0 = (r_0 / r)^2`$ の式。
 4. [Allen, Richard G., et al. "Crop evapotranspiration-Guidelines for computing crop water requirements-FAO Irrigation and drainage paper 56." Fao, rome 300.9 (1998): D05109.](https://www.fao.org/4/x0490e/x0490e00.htm#Contents)
     > 日次積分の解析解：[chapter 3 Eq.21](https://www.fao.org/4/x0490e/x0490e07.htm)
 
-#### 日照率から水平面実日射量 $H$ への補正
+#### 日照率から水平面実日射量 $`H`$ への補正
 5. [近藤純正, 中村亘, 山崎剛. "日射量および下向き大気放射量の推定." 天気 38.1 (1991): 41-48.](https://www.metsoc.jp/tenki/pdf/1991/1991_01_0041.pdf)
 
-#### 太陽光パネル設置角度に対する斜面全天日射量 $H_T$ の計算
+#### 太陽光パネル設置角度に対する斜面全天日射量 $`H_T`$ の計算
 6. [Berrizbeitia, Saioa Etxebarria, Eulalia Jadraque Gago, and Tariq Muneer. "Empirical models for the estimation of solar sky-diffuse radiation. A review and experimental analysis." Energies 13.3 (2020): 701.](https://www.mdpi.com/1996-1073/13/3/701)
 7. [Klein, S. A. Calculation of monthly average insolation on tilted surfaces. No. CONF-760842-15. Wisconsin Univ., Madison (USA). Solar Energy Lab., 1976.](https://www.osti.gov/biblio/7127276)

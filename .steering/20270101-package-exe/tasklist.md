@@ -10,7 +10,7 @@
 ### フェーズ 1：ダミーデータ再生成（異常検知対応）
 - [x] **T-1**：`dummy_data/` の再生成（2019〜2025 年、発電量・気象各 7 ファイル）
   - 一時スクリプト（scratch 配下）にて、気象庁横浜形式（`cp932`、先頭 6 行メタヘッダ）の気象ダミーと、物理モデル整合＋`ux/design-mock_anomaly.html` 参考の擬似異常シナリオ入り発電量ダミー（`utf-8-sig`、5 列固定）を生成する
-  - `AnalyzeSolarDataUseCase` を既定 `AnalysisConfig`（Phase I: 2019–2021）で実行し、`status == "ok"`・`anomaly.status == "ok"` および 3 手法（$T^2$・SS-EWMA・CPD）の検知結果が期待どおり得られることを確認する
+  - `AnalyzeSolarDataUseCase` を既定 `AnalysisConfig`（Phase I: 2019–2021）で実行し、`status == "ok"`・`anomaly.status == "ok"` および 3 手法（$`T^2`$・SS-EWMA・CPD）の検知結果が期待どおり得られることを確認する
 
 ### フェーズ 2：ドキュメント更新
 - [x] **T-2**：`docs/architecture.md` の更新

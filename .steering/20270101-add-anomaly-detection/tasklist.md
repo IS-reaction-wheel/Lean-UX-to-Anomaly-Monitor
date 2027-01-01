@@ -16,11 +16,11 @@
 
 - [x] **T1-1**：`src/domain/models.py` に気象・物理モデル・SPC 用の不変値オブジェクト（`DailyWeatherRecord`, `DailyPowerRecord`, `JoinedDailyRecord`, `WeeklyEfficiencyRecord`, `PhysicalModelParams`, `SpcParams`）を追加する
 - [x] **T1-2**：`src/domain/services/weather_normalizer.py` を実装する（完全日抽出、内部結合、Spencer＋FAO-56、近藤式、Erbs＋Liu–Jordan、JIS C 8907、完全 7 日間週次効率算出）
-- [x] **T1-3**：`src/domain/services/seasonal_adjuster.py` を実装する（Phase I 固定調和回帰 $K=2$、5×5 ガウス消去法、365 日グリッド年平均 0 中心化、乗法季節調整）
-- [x] **T1-4**：`src/domain/services/stat_distributions.py` を実装する（標準ライブラリ `math` による $t$ 分布 CDF/逆 CDF・標準正規逆 CDF・$F_{1,\nu}$ 臨界値・SS-EWMA 静的限界値・SMC 事前較正 CPD 限界値テーブル＋カスタム近似）
+- [x] **T1-3**：`src/domain/services/seasonal_adjuster.py` を実装する（Phase I 固定調和回帰 $`K=2`$、5×5 ガウス消去法、365 日グリッド年平均 0 中心化、乗法季節調整）
+- [x] **T1-4**：`src/domain/services/stat_distributions.py` を実装する（標準ライブラリ `math` による $`t`$ 分布 CDF/逆 CDF・標準正規逆 CDF・$`F_{1,\nu}`$ 臨界値・SS-EWMA 静的限界値・SMC 事前較正 CPD 限界値テーブル＋カスタム近似）
 - [x] **T1-5**：`src/domain/services/spc_detector.py` を実装する（Welford 逐次更新、`detect_sequential_t2` 母数保護 1 点除外、`detect_ss_ewma_mean`、`detect_sliding_cpd_mean`、`run_spc_detection`）
-- [x] **T1-6**：`src/domain/services/event_aggregator.py` を実装する（ギャップ 2 週以内集約、CPD $\hat{\tau}$ 差 2 週以内統合、期間差分 kWh/pt 集計、直近 4 週基準 3 段階健全性ステータス判定）
-- [x] **T1-7**：`tests/domain/` に新規単体テストを追加する（物理モデル 5 境界ケース、完全週判定、季節調整の異常保存性 100%、統計分布精度、逐次 $T^2$ 母数保護、SS-EWMA / CPD 検知・$\hat{\tau}$ 推定、イベント集約・健全性ステータス）
+- [x] **T1-6**：`src/domain/services/event_aggregator.py` を実装する（ギャップ 2 週以内集約、CPD $`\hat{\tau}`$ 差 2 週以内統合、期間差分 kWh/pt 集計、直近 4 週基準 3 段階健全性ステータス判定）
+- [x] **T1-7**：`tests/domain/` に新規単体テストを追加する（物理モデル 5 境界ケース、完全週判定、季節調整の異常保存性 100%、統計分布精度、逐次 $`T^2`$ 母数保護、SS-EWMA / CPD 検知・$`\hat{\tau}`$ 推定、イベント集約・健全性ステータス）
 - [x] **T1-8**：**【Phase 1 品質ゲート】** `ruff check` / `ruff format --check` / `mypy` / `pytest` を実行し全通過を確認する
 
 ---
@@ -50,7 +50,7 @@
 - [x] **T4-1**：`src/presentation/state.py` の `DashboardState` を拡張する（2 スロットファイル保持、`AnalysisConfig`、2 タブ・選択イベント・表示フィルタ・詳細設定開閉状態）
 - [x] **T4-2**：`src/presentation/presenters/anomaly_formatters.py` を実装する（日常語ラベル変換・状態バッジ・定量差フォーマット・因果メモ・統計補足文言）
 - [x] **T4-3**：`src/presentation/presenters/anomaly_chart_options.py` を実装する（52 週スライス横軸計算＋端クリップ、C 全体俯瞰タイムライン＋密着 3 種別イベント帯 ECharts オプション、D 52 週詳細診断 ECharts オプション）
-- [x] **T4-4**：`tests/presentation/test_anomaly_presenters.py` を追加する（日常語ラベル、52 週スライス境界クリップ、CPD 2 水準 vs SS-EWMA/$T^2$ 逐次基準線、フィルタ ON/OFF 反映）
+- [x] **T4-4**：`tests/presentation/test_anomaly_presenters.py` を追加する（日常語ラベル、52 週スライス境界クリップ、CPD 2 水準 vs SS-EWMA/$`T^2`$ 逐次基準線、フィルタ ON/OFF 反映）
 - [x] **T4-5**：**【Phase 4 品質ゲート】** `ruff check` / `ruff format --check` / `mypy` / `pytest` を実行し全通過を確認する
 
 ---
@@ -72,7 +72,7 @@
 
 ## Phase 6：E2E 統合テスト・最終品質ゲート・実機確認準備
 
-- [x] **T6-1**：`tests/integration/test_analyze_e2e.py` に発電量×気象 CSV 併用 E2E テスト（人工複数年データおよびローカル実データ存在時の整合確認：完全日 3,001 日・完全週 427 週・逐次 $T^2$ 除外 5 点等）を追加する
+- [x] **T6-1**：`tests/integration/test_analyze_e2e.py` に発電量×気象 CSV 併用 E2E テスト（人工複数年データおよびローカル実データ存在時の整合確認：完全日 3,001 日・完全週 427 週・逐次 $`T^2`$ 除外 5 点等）を追加する
 - [x] **T6-2**：**【最終品質ゲート】** 以下 4 コマンドすべてエラー 0 件を確認する
   - `uv run ruff check src tests app`
   - `uv run ruff format --check src tests app`

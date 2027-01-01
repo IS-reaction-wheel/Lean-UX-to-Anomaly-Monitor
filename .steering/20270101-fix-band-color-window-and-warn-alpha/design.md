@@ -22,13 +22,13 @@
   - さらに `settings_drawer.py` で `cpd_win_in.value` が整数（`26`, `52`, `104`）として確実に受け渡されることを明示検証する。
   - E2E / ユースケース単体テストで `cpd_window_weeks` を `52` → `104` や `26` に変更した際に結果の `config.cpd_window_weeks` および検知結果が変化することを自動テストで担保する。
 
-### 1.3 REQ-3：注意レベル $\alpha_{\mathrm{warn}}$ 選択肢（`0.05`, `0.03`, `0.01`）・既定値 `0.01` 化と較正テーブル整備
+### 1.3 REQ-3：注意レベル $`\alpha_{\mathrm{warn}}`$ 選択肢（`0.05`, `0.03`, `0.01`）・既定値 `0.01` 化と較正テーブル整備
 - **対象**：
   - `src/domain/models.py`：`SpcParams.alpha_warn: float = 0.01`
   - `src/application/dto.py`：`AnalysisConfig.alpha_warn: float = 0.01`
   - `src/domain/services/stat_distributions.py`：
-    - `_EWMA_STATIC_LIMITS` に `(lam, 0.01)` と `(lam, 0.03)`（$\lambda \in \{0.05, 0.10, 0.20\}$）のモンテカルロ較正済み静的限界値を追加。
-    - `_CPD_MEAN_SMC_WARN_001`（$\alpha = 0.01, n = 10 \dots 104$）と `_CPD_MEAN_SMC_WARN_003`（$\alpha = 0.03, n = 10 \dots 104$）の SMC 事前較正済みテーブルを追加し、`get_cpd_limits(window_weeks, alpha)` で `0.005` / `0.01` / `0.03` / `0.05` すべてを正確な固定テーブルから返す。
+    - `_EWMA_STATIC_LIMITS` に `(lam, 0.01)` と `(lam, 0.03)`（$`\lambda \in \{0.05, 0.10, 0.20\}`$）のモンテカルロ較正済み静的限界値を追加。
+    - `_CPD_MEAN_SMC_WARN_001`（$`\alpha = 0.01, n = 10 \dots 104`$）と `_CPD_MEAN_SMC_WARN_003`（$`\alpha = 0.03, n = 10 \dots 104`$）の SMC 事前較正済みテーブルを追加し、`get_cpd_limits(window_weeks, alpha)` で `0.005` / `0.01` / `0.03` / `0.05` すべてを正確な固定テーブルから返す。
   - `src/presentation/components/settings_drawer.py`：
     - 注意レベル選択肢を `{0.01: "0.01（既定：ARL0=100週）", 0.03: "0.03（やや敏感：ARL0=33週）", 0.05: "0.05（敏感：ARL0=20週）"}` に更新。
   - `docs/`（`product-requirements.md`, `functional-design.md`, `architecture.md`, `glossary.md`）：注意レベル既定値の記載を `0.01`（選択肢 `0.01 / 0.03 / 0.05`）へ整合更新。
