@@ -1,0 +1,142 @@
+<mxfile host="app.diagrams.net" modified="2027-01-01T04:35:00.000Z" agent="Antigravity" version="24.0.0">
+  <diagram id="wireframe-01-ready" name="01_メイン画面(Ready_異常モニタリング)">
+    <mxGraphModel dx="1420" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Title note -->
+        <mxCell id="t1" value="01 メイン画面（Ready：異常モニタリング） — 点線枠＝ファーストビュー 1280×720。既定は効率低下アラートのみ強調。イベント選択で下部に [D] 詳細診断を展開。" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="6" width="1280" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- First View 1280x720 frame -->
+        <mxCell id="fv" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#666666;dashed=1;dashPattern=6 4;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="20" y="34" width="1280" height="720" as="geometry" />
+        </mxCell>
+        <mxCell id="fv_lbl" value="ファーストビュー目安（1280×720）" style="text;html=1;strokeColor=none;fillColor=#FFFFFF;align=right;verticalAlign=middle;whiteSpace=wrap;fontSize=10;fontColor=#666666;spacingRight=4;" vertex="1" parent="1">
+          <mxGeometry x="1080" y="742" width="210" height="18" as="geometry" />
+        </mxCell>
+
+        <!-- [A] Header & Data Load Bar -->
+        <mxCell id="a_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="34" y="46" width="1252" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="a_title" value="[A] データ読み込みバー（共通ヘッダー）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="48" width="360" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="a_help" value="[ ? 使い方 ]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=11;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1030" y="50" width="96" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="a_cfg" value="[ ⚙ 詳細設定 [Should] ]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;fontSize=11;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="1134" y="50" width="142" height="22" as="geometry" />
+        </mxCell>
+
+        <!-- Slot 1: Power CSV -->
+        <mxCell id="a_slot1" value="① 発電量 CSV：読込済（9ファイル / 2018-10〜2026-12）  |  D&amp;D または [フォルダ選択]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="44" y="76" width="606" height="36" as="geometry" />
+        </mxCell>
+        <!-- Slot 2: Weather CSV -->
+        <mxCell id="a_slot2" value="② 気象データ CSV：読込済（9ファイル / 2018-01〜2026-12）  |  D&amp;D または [フォルダ選択]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="662" y="76" width="614" height="36" as="geometry" />
+        </mxCell>
+
+        <!-- View Switcher Tabs -->
+        <mxCell id="tab1" value="異常モニタリング（主役・既定）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#333333;strokeColor=#333333;fontSize=12;fontStyle=1;fontColor=#FFFFFF;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="34" y="128" width="240" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tab2" value="[E] 月次経年比較（既存ベース機能）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="280" y="128" width="250" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tab_line" value="" style="line;strokeWidth=1;fillColor=none;align=left;verticalAlign=middle;spacingTop=-1;spacingLeft=3;spacingRight=3;rotatable=0;labelPosition=right;points=[];portConstraint=eastwest;strokeColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="530" y="153" width="756" height="8" as="geometry" />
+        </mxCell>
+
+        <!-- [B1] Health Summary Strip -->
+        <mxCell id="b1_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="34" y="164" width="1252" height="74" as="geometry" />
+        </mxCell>
+        <mxCell id="b1_title" value="[B1] 設備健全性サマリー（一目で状態を把握）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="166" width="380" height="20" as="geometry" />
+        </mxCell>
+        <mxCell id="kpi1" value="最新状態：要確認あり（直近に低下傾向）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#333333;strokeColor=#333333;fontSize=11;fontStyle=1;fontColor=#FFFFFF;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="44" y="190" width="290" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="kpi2" value="効率低下アラート（確定）：● 件&#xa;（突発値 ● / 傾向ずれ ● / 水準変化 ●）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=11;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="346" y="190" width="310" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="kpi3" value="最新週の発電効率：XX.X %&#xa;（季節基準比 -X.X pt / -XX kWh）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=11;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="668" y="190" width="300" height="40" as="geometry" />
+        </mxCell>
+        <mxCell id="kpi4" value="監視対象期間：2019-01 〜 2026-12&#xa;（完全週：415 週 / 基準期間：2019-2021）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=11;fontColor=#333333;spacing=4;" vertex="1" parent="1">
+          <mxGeometry x="980" y="190" width="296" height="40" as="geometry" />
+        </mxCell>
+
+        <!-- [B2] Event List (Left Pane) -->
+        <mxCell id="b2_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="34" y="246" width="380" height="414" as="geometry" />
+        </mxCell>
+        <mxCell id="b2_title" value="[B2] 要確認イベント一覧（クリックで [D] 詳細診断）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="250" width="368" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="b2_filter" value="絞り込み：[ 効率低下のみ (既定) ]  [ すべて表示 ]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;fontSize=10;fontColor=#333333;align=left;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="276" width="360" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="ev1" value="■ [水準変化] 2025/08〜2025/11（低下・確定）&#xa;   変化点目安：2025/06 ｜ 基準比 -X.X pt ｜ 詳細 ▶" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8E8E8;strokeColor=#333333;strokeWidth=1.5;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="310" width="360" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ev2" value="■ [傾向ずれ] 2025/07〜2025/10（低下・確定）&#xa;   継続：12 週 ｜ 基準比 -X.X pt ｜ 詳細 ▶" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="372" width="360" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ev3" value="■ [水準変化] 2023/04〜2023/07（低下・確定）&#xa;   変化点目安：2023/01 ｜ 基準比 -X.X pt ｜ 詳細 ▶" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="434" width="360" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ev4" value="▲ [突発値] 2024/02 第1週（低下・確定）&#xa;   単発の大幅低下（積雪等を確認） ｜ 詳細 ▶" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="496" width="360" height="54" as="geometry" />
+        </mxCell>
+        <mxCell id="ev_more" value="… 以下スクロールで全イベントを表示 …&#xa;（上振れ・注意ラインはフィルタ切替で表示）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;dashed=1;align=center;verticalAlign=middle;fontSize=10;fontColor=#666666;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="44" y="558" width="360" height="90" as="geometry" />
+        </mxCell>
+
+        <!-- [C] Overview Timeline (Right Pane) -->
+        <mxCell id="c_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="424" y="246" width="862" height="414" as="geometry" />
+        </mxCell>
+        <mxCell id="c_title" value="[C] 週次発電効率 全体俯瞰タイムライン" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="430" y="250" width="340" height="22" as="geometry" />
+        </mxCell>
+
+        <!-- [C] Controls [Should] -->
+        <mxCell id="c_ctrl" value="[Should] 表示切替： 指標 [未調整効率(既定) | 季節調整後]  ｜  [ ] 上振れ(参考)  [ ] 注意ライン  ｜  種別 [✓]突発値 [✓]傾向ずれ [✓]水準変化" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;align=left;verticalAlign=middle;fontSize=10;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="434" y="276" width="842" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- [C] Main Efficiency Chart -->
+        <mxCell id="c_chart" value="[主グラフ：週次発電効率 推移（%）]&#xa;・実線：週次発電効率（実測 / 理論値）&#xa;・薄い破線：季節復元基準線（通常の期待水準）&#xa;・濃い網掛け帯：効率低下アラート区間（既定で下側のみ強調）&#xa;・▲印：単発の突発値 ／ 縦破線：水準変化の推定変化点&#xa;・ホバー時ツールチップ：実発電量(kWh)・期待発電量・差分(kWh)・効率差(pt)&#xa;縦軸：発電効率 [%]　／　横軸：年（2019〜2026）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;align=center;verticalAlign=middle;fontSize=11;fontColor=#666666;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="434" y="312" width="842" height="218" as="geometry" />
+        </mxCell>
+
+        <!-- [C] Aligned 3-lane Event Strip -->
+        <mxCell id="c_lanes" value="[密着3種別イベント帯（横軸＝上グラフと完全同期／クリックで [D] 詳細診断へ）]&#xa;  1段目：単発の突発値　　　　　　　　▲　　　　　　　　　▲&#xa;  2段目：長期傾向のずれ　　　　　　　　　　　■■■■■　　　　■■■■&#xa;  3段目：直近1年の水準変化　　　　　　　　　　|---■■■　　　　|---■■■" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=10;fontColor=#333333;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="434" y="536" width="842" height="78" as="geometry" />
+        </mxCell>
+
+        <!-- [C] Guide & Exclusion Strip -->
+        <mxCell id="c_guide" value="▶ 読み方ガイド（3種別の違い・専門用語の補足）　｜　▶ 除外データ注記（不完全週 ●週・欠損日 ●日）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;align=left;verticalAlign=middle;fontSize=10;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="434" y="622" width="842" height="28" as="geometry" />
+        </mxCell>
+
+        <!-- Caution Bar (CR-10) -->
+        <mxCell id="caution" value="注意：異常検知は「確認すべき期間の自動提案」です。積雪・パネル汚れ・近隣の影・気象台との局所的な天候差も含み得るため、修理要否は詳細診断と現地状況を踏まえて判断してください。" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=10;fontColor=#333333;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="34" y="668" width="1252" height="32" as="geometry" />
+        </mxCell>
+
+        <!-- [D] Drilldown Placeholder (below fold / collapsed hint) -->
+        <mxCell id="d_hint" value="[D] イベント詳細診断（52週ズーム）— [B2] または [C] でイベントを選択すると、ここに詳細診断パネルが展開されます（詳細は 03_詳細診断 を参照）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#666666;dashed=1;align=center;verticalAlign=middle;fontSize=11;fontColor=#666666;spacing=6;" vertex="1" parent="1">
+          <mxGeometry x="34" y="708" width="1252" height="36" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

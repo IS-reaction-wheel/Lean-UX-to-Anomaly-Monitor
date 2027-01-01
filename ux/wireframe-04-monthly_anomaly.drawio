@@ -1,0 +1,71 @@
+<mxfile host="app.diagrams.net" modified="2027-01-01T04:38:00.000Z" agent="Antigravity" version="24.0.0">
+  <diagram id="wireframe-04-monthly" name="04_月次経年比較タブ(E_既存ベース機能)">
+    <mxGraphModel dx="1420" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1320" pageHeight="820" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <!-- Page Title -->
+        <mxCell id="t1" value="04 月次経年比較タブ（[E] 既存ベース機能） — 既存の月次比較・全期間推移・日次・年別数値の構成をそのまま継承。" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="20" y="6" width="1280" height="24" as="geometry" />
+        </mxCell>
+
+        <!-- First View Frame -->
+        <mxCell id="fv" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=none;strokeColor=#666666;dashed=1;dashPattern=6 4;strokeWidth=1.5;" vertex="1" parent="1">
+          <mxGeometry x="20" y="34" width="1280" height="720" as="geometry" />
+        </mxCell>
+
+        <!-- [A] Common Header -->
+        <mxCell id="a_box" value="[A] データ読み込みバー（共通ヘッダー：発電量 CSV 読込済 / 気象データ CSV 読込済 or 未投入）　　　[ ? 使い方 ] [ ⚙ 詳細設定 ]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#333333;align=left;verticalAlign=middle;fontSize=11;fontColor=#333333;spacingLeft=10;" vertex="1" parent="1">
+          <mxGeometry x="34" y="46" width="1252" height="44" as="geometry" />
+        </mxCell>
+
+        <!-- View Switcher Tabs -->
+        <mxCell id="tab1" value="異常モニタリング（主役）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;fontSize=12;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="34" y="98" width="240" height="30" as="geometry" />
+        </mxCell>
+        <mxCell id="tab2" value="[E] 月次経年比較（選択中）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#333333;strokeColor=#333333;fontSize=12;fontStyle=1;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="280" y="98" width="250" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- [E] Upper: Monthly Comparison -->
+        <mxCell id="e1_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="34" y="134" width="1252" height="320" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_title" value="[E-1] 月次比較（既存ベース機能継承）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="138" width="380" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_left" value="(a) 同月の基準レンジに対する各年の位置（kWh/月）&#xa;帯＝最小〜最大 / 線＝中央値 / 点＝各年" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;align=center;verticalAlign=middle;fontSize=11;fontColor=#666666;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="166" width="540" height="216" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_right" value="(b) 年×月のヒートマップ表（値＝kWh、濃淡＝基準中央値との差 ±20%）&#xa;セルクリックで下部「日次ドリルダウン」へ連動" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;align=center;verticalAlign=middle;fontSize=11;fontColor=#666666;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="596" y="166" width="680" height="216" as="geometry" />
+        </mxCell>
+        <mxCell id="e1_note" value="注意：実発電量には天候の影響が含まれます（天候補正した評価は「異常モニタリング」タブで確認）　｜　▶ 比較から除外した不完全月（n件）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;align=left;verticalAlign=middle;fontSize=10;fontColor=#333333;spacingLeft=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="392" width="1232" height="50" as="geometry" />
+        </mxCell>
+
+        <!-- [E] Lower: Existing Sub-tabs -->
+        <mxCell id="e2_box" value="" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFFFFF;strokeColor=#333333;strokeWidth=1.2;" vertex="1" parent="1">
+          <mxGeometry x="34" y="464" width="1252" height="278" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_title" value="[E-2] 詳細パネル（既存タブ構成を継承）" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;fontStyle=1;fontColor=#333333;spacingLeft=6;" vertex="1" parent="1">
+          <mxGeometry x="40" y="468" width="380" height="22" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_t1" value="全期間推移（月次＋12か月合計）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#333333;strokeColor=#333333;fontSize=11;fontColor=#FFFFFF;" vertex="1" parent="1">
+          <mxGeometry x="44" y="496" width="230" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_t2" value="日次ドリルダウン [Should]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;fontSize=11;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="280" y="496" width="200" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_t3" value="年別数値表 [Should]" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#666666;dashed=1;fontSize=11;fontColor=#333333;" vertex="1" parent="1">
+          <mxGeometry x="486" y="496" width="180" height="26" as="geometry" />
+        </mxCell>
+        <mxCell id="e2_body" value="[折れ線・二軸グラフ] 横軸＝年月（全期間）&#xa;細線＝月次発電量 kWh/月（左軸） ／ 太線＝直近12か月合計 kWh（右軸）&#xa;（日次タブ：選択月の日別推移＋月内上位5日平均 ／ 年別数値タブ：月別・年別集計・前年比・年間合計）" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F5F5F5;strokeColor=#CCCCCC;align=center;verticalAlign=middle;fontSize=11;fontColor=#666666;spacing=8;" vertex="1" parent="1">
+          <mxGeometry x="44" y="530" width="1232" height="200" as="geometry" />
+        </mxCell>
+
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
