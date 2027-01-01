@@ -1,10 +1,10 @@
 # 情報設計（Information Architecture）ドラフト @ Anomaly Monitor
 
 > UX 5段階モデルの「3. 構造（情報設計）」。仮ワイヤーフレーム（4. 骨格）と対で読む。エリア記号（`A`〜`F`）は両者で共通。
-> - [01 メイン画面（Ready：異常モニタリング）](./wireframe-01-ready_anomaly.drawio)
-> - [02 状態遷移（Empty / 発電量のみ / Error・一部除外）](./wireframe-02-states_anomaly.drawio)
-> - [03 詳細診断（52週ズーム）＋ 裏の詳細設定](./wireframe-03-drilldown_anomaly.drawio)
-> - [04 月次経年比較タブ（既存ベース機能）](./wireframe-04-monthly_anomaly.drawio)
+> - [01 メイン画面（Ready：異常モニタリング）](./wireframe-01-ready_anomaly.drawio.svg)
+> - [02 状態遷移（Empty / 発電量のみ / Error・一部除外）](./wireframe-02-states_anomaly.drawio.svg)
+> - [03 詳細診断（52週ズーム）＋ 裏の詳細設定](./wireframe-03-drilldown_anomaly.drawio.svg)
+> - [04 月次経年比較タブ（既存ベース機能）](./wireframe-04-monthly_anomaly.drawio.svg)
 >
 > **入力**：[scope-requirements_anomaly.md](./scope-requirements_anomaly.md)、[lean-ux-canvas_anomaly.md](./lean-ux-canvas_anomaly.md)、[README.md](../README.md)、[anomaly_detection_overview.ipynb](../notebook/anomaly_detection_overview.ipynb)。
 > **制約**：表層（配色・細かなフォント・特定 UI フレームワーク実装）には踏み込まない。`anomaly_detection_overview.ipynb` の統合ビュー（4-1〜4-3）は検知内容の確認用たたき台であり、本設計では過密さを解消して一目で伝わる構造へ再設計している。判断が分かれる論点は推奨案を**仮採用**して最後まで描いている。
