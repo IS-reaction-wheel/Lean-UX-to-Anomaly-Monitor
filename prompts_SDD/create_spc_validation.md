@@ -20,15 +20,15 @@
 - 乗法季節調整の数式定義（週代表日 $`t_w`$ の年位相 $`u_w \in [0, 1)`$ に対して）：
   1. Phase I の $`\log Y_w`$ に対し調和回帰（$`K = 2`$）を当てはめ、年平均が 0 となる対数季節成分を固定する：
 
-     ```math
-     S_{\log}(u_w) = \sum_{k=1}^{2} \left( a_k \cos(2\pi k u_w) + b_k \sin(2\pi k u_w) \right)
-     ```
+$$
+S_{\log}(u_w) = \sum_{k=1}^{2} \left( a_k \cos(2\pi k u_w) + b_k \sin(2\pi k u_w) \right)
+$$
 
   2. 季節指数 $`I(t_w)`$ を定義し、全期間（Phase I・Phase II）の週次発電効率 $`Y_w`$ を除算して監視対象系列 $`x_i = Y_w^{\mathrm{sa,mult}}`$ を得る：
 
-     ```math
-     I(t_w) = \exp\!\left(S_{\log}(u_w)\right), \qquad Y_w^{\mathrm{sa,mult}} = \frac{Y_w}{I(t_w)}
-     ```
+$$
+I(t_w) = \exp\!\left(S_{\log}(u_w)\right), \qquad Y_w^{\mathrm{sa,mult}} = \frac{Y_w}{I(t_w)}
+$$
 
 - **過剰な前処理は行わない**：自己相関除去（AR フィルタ等）や追加の分布変換・ノンパラメトリック化は行わず、季節調整済み実データ $`x_i = Y_w^{\mathrm{sa,mult}}`$ へ標準アルゴリズムをそのまま適用したときの挙動・実力を素直に評価する。
 
@@ -53,9 +53,9 @@
 ### 共通のオンライン統計量更新（Welford 法・$`O(1)`$ 逐次推定）
 初期値 $`\bar{x}_1 = x_1,\; S_1^2 = 0`$ とし、各時点 $`i \ge 2`$ で標本平均 $`\bar{x}_i`$・逐次偏差平方和 $`S_i^2`$・不偏標準偏差 $`s_i`$ を更新する（数値安定性と CPD との共通化のため、逐次分散ではなく逐次偏差平方和 $`S_i^2`$ を状態として保持する）：
 
-```math
+$$
 \bar{x}_i = \bar{x}_{i-1} + \frac{x_i - \bar{x}_{i-1}}{i}, \qquad S_i^2 = S_{i-1}^2 + \frac{i - 1}{i}(x_i - \bar{x}_{i-1})^2, \qquad s_i = \sqrt{\frac{S_i^2}{i - 1}} \qquad (i \ge 2)
-```
+$$
 
 ---
 
@@ -64,28 +64,28 @@
 - **逐次 $`t`$ 統計量および独立標準正規変換（$`i \ge 3`$）**：
   時点 $`i - 1`$ までの逐次推定値から逐次 $`t`$ 統計量 $`T_i`$ を求め、自由度 $`i - 2`$ の $`t`$ 分布累積分布関数 $`F_{t,\,i-2}`$ と標準正規分布の逆関数 $`\Phi^{-1}`$ により独立標準正規変数 $`z_i`$ へ変換する：
 
-  ```math
-  T_i = \sqrt{\frac{i - 1}{i}}\,\frac{x_i - \bar{x}_{i-1}}{s_{i-1}}, \qquad z_i = \Phi^{-1}\!\left(F_{t,\,i-2}(T_i)\right) \qquad (i \ge 3)
-  ```
+$$
+T_i = \sqrt{\frac{i - 1}{i}}\,\frac{x_i - \bar{x}_{i-1}}{s_{i-1}}, \qquad z_i = \Phi^{-1}\!\left(F_{t,\,i-2}(T_i)\right) \qquad (i \ge 3)
+$$
 
 - **1a. 平均監視（Self-Starting EWMA for Mean）**：
   初期値 $`E_2^{\mathrm{mean}} = 0`$、平滑化係数 $`\lambda \in \{0.05, 0.10, 0.20\}`$ として更新し、定常分散ベースの静的限界値 $`\pm U_{\mathrm{mean}}`$ を超えた時点で異常と判定する：
 
-  ```math
-  E_i^{\mathrm{mean}} = \lambda z_i + (1 - \lambda) E_{i-1}^{\mathrm{mean}} \qquad (i \ge 3)
-  ```
+$$
+E_i^{\mathrm{mean}} = \lambda z_i + (1 - \lambda) E_{i-1}^{\mathrm{mean}} \qquad (i \ge 3)
+$$
 
-  ```math
-  \mathrm{UCL}_{\mathrm{mean}} = +\rho \sqrt{\frac{\lambda}{2 - \lambda}}, \qquad \mathrm{LCL}_{\mathrm{mean}} = -\rho \sqrt{\frac{\lambda}{2 - \lambda}}
-  ```
+$$
+\mathrm{UCL}_{\mathrm{mean}} = +\rho \sqrt{\frac{\lambda}{2 - \lambda}}, \qquad \mathrm{LCL}_{\mathrm{mean}} = -\rho \sqrt{\frac{\lambda}{2 - \lambda}}
+$$
 
   ※ $`\rho`$ は目標 $`\mathrm{ARL}_0 = 1/\alpha`$（主条件 $`\mathrm{ARL}_0 = 20`$、参考 $`\mathrm{ARL}_0 = 200`$）を満たすよう標準正規乱数によるモンテカルロ較正で決定する（Qiu Example 5.9 の $`\lambda = 0.05, \mathrm{ARL}_0 = 200`$ 時の値 $`\rho = 2.216`$ との整合も確認）。
 - **1b. 分散監視（Self-Starting EWMA for Variance：EWMS 型）**：
   標準正規化値 $`z_i \sim N(0, 1)`$ の二乗 $`z_i^2`$（管理内期待値 $`1`$、定常分散 $`\frac{2\lambda}{2 - \lambda}`$）に対して、初期値 $`E_2^{\mathrm{var}} = 1`$ で両側 EWMA を構成する：
 
-  ```math
-  E_i^{\mathrm{var}} = \lambda z_i^2 + (1 - \lambda) E_{i-1}^{\mathrm{var}} \qquad (i \ge 3)
-  ```
+$$
+E_i^{\mathrm{var}} = \lambda z_i^2 + (1 - \lambda) E_{i-1}^{\mathrm{var}} \qquad (i \ge 3)
+$$
 
   $`z_i^2 \sim \chi_1^2`$ の非対称性を踏まえ、両側 $`\mathrm{ARL}_0 = 1/\alpha`$（上側・下側への初回発報割合が概ね均等）を満たす静的定数管理限界 $`0 < \mathrm{LCL}_{\mathrm{var}} < 1 < \mathrm{UCL}_{\mathrm{var}}`$ をモンテカルロ較正で設定し、$`E_i^{\mathrm{var}} > \mathrm{UCL}_{\mathrm{var}}`$ または $`E_i^{\mathrm{var}} < \mathrm{LCL}_{\mathrm{var}}`$ で異常と判定する。
 
@@ -96,43 +96,43 @@
 - **累積和および偏差平方和の逐次更新**：
   共通の Welford 法と等価な累積和 $`W_n = n\bar{x}_n`$ と偏差平方和 $`S_n^2`$ を初期 $`m_0 = 9`$ 点で初期化し、$`n \ge 10`$ で $`O(1)`$ 更新する：
 
-  ```math
-  W_{m_0} = \sum_{k=1}^{m_0} x_k, \qquad S_{m_0}^2 = \sum_{k=1}^{m_0}\!\left(x_k - \frac{W_{m_0}}{m_0}\right)^2
-  ```
+$$
+W_{m_0} = \sum_{k=1}^{m_0} x_k, \qquad S_{m_0}^2 = \sum_{k=1}^{m_0}\!\left(x_k - \frac{W_{m_0}}{m_0}\right)^2
+$$
 
-  ```math
-  W_n = W_{n-1} + x_n, \qquad S_n^2 = S_{n-1}^2 + \frac{\left((n - 1)x_n - W_{n-1}\right)^2}{n(n - 1)} \qquad (n \ge m_0 + 1)
-  ```
+$$
+W_n = W_{n-1} + x_n, \qquad S_n^2 = S_{n-1}^2 + \frac{\left((n - 1)x_n - W_{n-1}\right)^2}{n(n - 1)} \qquad (n \ge m_0 + 1)
+$$
 
 - **2a. 平均監視（$`T_{\max, n}`$：Hawkins–Qiu–Kang 型）**：
   時点 $`n \ge 10`$ において、全候補変化点 $`j \in \{m_0, \dots, n - 1\}`$ に対する 2 標本 $`t`$ 統計量の最大値 $`T_{\max, n}`$ を算出し、$`T_{\max, n} > h_n^{\mathrm{mean}}`$ で異常発報するとともに変化点 $`\hat{\tau}_n`$ を推定する：
 
-  ```math
-  V_{j,n}^2 = \frac{(n W_j - j W_n)^2}{n j (n - j)}, \qquad T_{j,n}^2 = \frac{(n - 2)\,V_{j,n}^2}{S_n^2 - V_{j,n}^2}
-  ```
+$$
+V_{j,n}^2 = \frac{(n W_j - j W_n)^2}{n j (n - j)}, \qquad T_{j,n}^2 = \frac{(n - 2)\,V_{j,n}^2}{S_n^2 - V_{j,n}^2}
+$$
 
-  ```math
-  T_{\max, n} = \max_{m_0 \le j \le n-1} \sqrt{T_{j,n}^2}, \qquad \hat{\tau}_n = \arg\max_{m_0 \le j \le n-1} \sqrt{T_{j,n}^2}
-  ```
+$$
+T_{\max, n} = \max_{m_0 \le j \le n-1} \sqrt{T_{j,n}^2}, \qquad \hat{\tau}_n = \arg\max_{m_0 \le j \le n-1} \sqrt{T_{j,n}^2}
+$$
 
 - **2b. 分散監視（$`B_{\max, n}`$：Hawkins–Zamba 型）**：
   時点 $`n \ge 11`$（前後とも最低 2 点を確保するため $`j \in \{m_0, \dots, n - 2\}`$）において、Bartlett 修正検定統計量の最大値 $`B_{\max, n}`$ を算出し、$`B_{\max, n} > h_n^{\mathrm{var}}`$ で異常発報・変化点推定を行う：
 
-  ```math
-  \bar{x}_{j,n}' = \frac{W_n - W_j}{n - j}, \qquad V_{j,n}^{\prime 2} = S_n^2 - S_j^2 - \frac{j(n - j)}{n}\!\left(\frac{W_j}{j} - \bar{x}_{j,n}'\right)^2
-  ```
+$$
+\bar{x}_{j,n}' = \frac{W_n - W_j}{n - j}, \qquad V_{j,n}^{\prime 2} = S_n^2 - S_j^2 - \frac{j(n - j)}{n}\!\left(\frac{W_j}{j} - \bar{x}_{j,n}'\right)^2
+$$
 
-  ```math
-  s_{1,j}^2 = \frac{S_j^2}{j - 1}, \qquad s_{2,j,n}^2 = \frac{V_{j,n}^{\prime 2}}{n - j - 1}, \qquad C_{j,n} = 1 + \frac{1}{3}\!\left(\frac{1}{j - 1} + \frac{1}{n - j - 1} - \frac{1}{n - 2}\right)
-  ```
+$$
+s_{1,j}^2 = \frac{S_j^2}{j - 1}, \qquad s_{2,j,n}^2 = \frac{V_{j,n}^{\prime 2}}{n - j - 1}, \qquad C_{j,n} = 1 + \frac{1}{3}\!\left(\frac{1}{j - 1} + \frac{1}{n - j - 1} - \frac{1}{n - 2}\right)
+$$
 
-  ```math
-  B_{j,n} = \frac{1}{C_{j,n}}\!\left[(j - 1)\ln\!\left(j - 1 + (n - j - 1)\frac{s_{2,j,n}^2}{s_{1,j}^2}\right) + (n - j - 1)\ln\!\left((j - 1)\frac{s_{1,j}^2}{s_{2,j,n}^2} + n - j - 1\right) - (n - 2)\ln(n - 2)\right]
-  ```
+$$
+B_{j,n} = \frac{1}{C_{j,n}}\!\left[(j - 1)\ln\!\left(j - 1 + (n - j - 1)\frac{s_{2,j,n}^2}{s_{1,j}^2}\right) + (n - j - 1)\ln\!\left((j - 1)\frac{s_{1,j}^2}{s_{2,j,n}^2} + n - j - 1\right) - (n - 2)\ln(n - 2)\right]
+$$
 
-  ```math
-  B_{\max, n} = \max_{m_0 \le j \le n-2} B_{j,n}, \qquad \hat{\tau}_n = \arg\max_{m_0 \le j \le n-2} B_{j,n}
-  ```
+$$
+B_{\max, n} = \max_{m_0 \le j \le n-2} B_{j,n}, \qquad \hat{\tau}_n = \arg\max_{m_0 \le j \le n-2} B_{j,n}
+$$
 
 - **動的限界値 $`h_n^{\mathrm{mean}}, h_n^{\mathrm{var}}`$ の算出**：
   各時点 $`n`$ における条件付き誤報確率 $`P(\text{時点 } n \text{ で発報} \mid \text{時点 } n - 1 \text{ まで未発報}) = \alpha`$ を満たす動的限界値列 $`\{h_n\}`$ を、標準正規乱数 $`N(0, 1)`$ によるモンテカルロ較正（主条件 $`\alpha = 0.05`$・参考 $`\alpha = 0.005`$）で求める。あわせて参考条件 $`\alpha = 0.005`$ について Qiu（2014）の近似式との整合を確認する：
@@ -147,15 +147,15 @@
 - **数式定義**：
   - $`F`$ 分布空間表現（動的基準値）：
 
-    ```math
-    T_{\mathrm{SS},\,i}^2 = \frac{i - 1}{i}\,\frac{(x_i - \bar{x}_{i-1})^2}{s_{i-1}^2} \sim F_{1,\, i - 2}, \qquad \mathrm{UCL}_i = F_{1,\, i - 2;\, 1 - \alpha}
-    ```
+$$
+T_{\mathrm{SS},\,i}^2 = \frac{i - 1}{i}\,\frac{(x_i - \bar{x}_{i-1})^2}{s_{i-1}^2} \sim F_{1,\, i - 2}, \qquad \mathrm{UCL}_i = F_{1,\, i - 2;\, 1 - \alpha}
+$$
 
   - 正規変換空間表現（静的基準値、上記と全時点で判定 100% 一致・SS-EWMA の $`\lambda = 1`$ と等価）：
 
-    ```math
-    z_i^2 = \left[\Phi^{-1}\!\left(F_{t,\,i-2}(T_i)\right)\right]^2 \sim \chi_1^2, \qquad \mathrm{UCL} = \chi_{1;\, 1 - \alpha}^2
-    ```
+$$
+z_i^2 = \left[\Phi^{-1}\!\left(F_{t,\,i-2}(T_i)\right)\right]^2 \sim \chi_1^2, \qquad \mathrm{UCL} = \chi_{1;\, 1 - \alpha}^2
+$$
 
 - グラフ表示は直感的な $`F`$ 分布空間（動的 $`\mathrm{UCL}_i`$）と静的 $`\mathrm{UCL}`$ になる $`z_i^2`$ 空間の性質差にも触れる。
 
