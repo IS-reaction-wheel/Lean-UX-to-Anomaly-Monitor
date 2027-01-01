@@ -221,10 +221,13 @@
         <!-- [B1] 設備健全性サマリー -->
         <section class="grid grid-cols-4 gap-3">
           <div id="kpiStatusCard" class="rounded-lg border p-3 flex flex-col justify-between">
-            <span class="text-[11px] font-medium opacity-80">現在の状態</span>
-            <div class="flex items-center gap-2 mt-1">
-              <span id="kpiStatusDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
-              <span id="kpiStatusText" class="text-sm font-bold leading-snug"></span>
+            <span class="text-[11px] font-medium opacity-80">現在の状態（直近 4 週基準）</span>
+            <div class="mt-1">
+              <div class="flex items-center gap-2">
+                <span id="kpiStatusDot" class="w-2.5 h-2.5 rounded-full shrink-0"></span>
+                <span id="kpiStatusText" class="text-sm font-bold leading-snug"></span>
+              </div>
+              <p id="kpiStatusSub" class="text-[10px] opacity-80 mt-0.5 pl-4"></p>
             </div>
           </div>
 
@@ -353,8 +356,8 @@
               <div class="flex items-center justify-between gap-2 mb-1.5 text-xs flex-wrap">
                 <div class="flex items-center gap-2">
                   <div class="seg flex" id="zoomMetricSwitch">
-                    <button class="on" data-zm="sa">季節調整後（水平 2 水準・既定）</button>
-                    <button data-zm="raw">未調整（季節復元 2 水準）</button>
+                    <button class="on" data-zm="sa">季節調整後（既定）</button>
+                    <button data-zm="raw">未調整（生値）</button>
                   </div>
                   <span id="zoomSeriesNote" class="text-[11px] text-slate-400"></span>
                 </div>
@@ -509,10 +512,18 @@
             <span class="text-[10px] text-slate-400">理論日射量（太陽高度）の計算に使用。既定は横浜地方気象台（35°26.3' = 35.438°）</span>
             <input id="cfgLat" type="number" step="0.001" value="35.438" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
           </label>
-          <label class="flex flex-col col-span-2">
-            <span class="text-slate-600 font-medium">季節調整の基準期間（Phase I）</span>
-            <input id="cfgPhase1" type="text" value="2019–2021" class="mt-1 h-8 w-full border border-slate-300 rounded px-2.5 num">
-          </label>
+          <div class="col-span-2">
+            <span class="text-slate-600 font-medium block">季節調整の基準期間（Phase I）</span>
+            <div class="mt-1 grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+              <select id="cfgPhase1Start" class="h-8 border border-slate-300 rounded px-2 num bg-white">
+                <option value="2019" selected>2019年</option><option value="2020">2020年</option><option value="2021">2021年</option>
+              </select>
+              <span class="text-slate-400">〜</span>
+              <select id="cfgPhase1End" class="h-8 border border-slate-300 rounded px-2 num bg-white">
+                <option value="2020">2020年</option><option value="2021" selected>2021年</option><option value="2022">2022年</option>
+              </select>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -541,9 +552,9 @@
           <label class="flex flex-col">
             <span class="text-slate-600 font-medium">監視窓幅（CPD）</span>
             <select id="cfgWindow" class="mt-1 h-8 w-full border border-slate-300 rounded px-2 num bg-white">
-              <option value="52" selected>52 週（1年・既定）</option>
-              <option value="39">39 週（9か月）</option>
               <option value="26">26 週（半年）</option>
+              <option value="52" selected>52 週（1年・既定）</option>
+              <option value="104">104 週（2年）</option>
             </select>
           </label>
         </div>
@@ -817,8 +828,9 @@ const STATE = {
 const UI_STATES = [
   { id: "empty", label: "Empty" },
   { id: "loading", label: "Loading" },
-  { id: "ready", label: "Ready（通常）" },
-  { id: "normal", label: "Ready（異常なし）" },
+  { id: "ready", label: "Ready（現在正常・過去異常あり）" },
+  { id: "recentAlarm", label: "Ready（直近異常中）" },
+  { id: "normal", label: "Ready（全期間正常）" },
   { id: "powerOnly", label: "発電量のみ（DP-1）" },
   { id: "partialWarn", label: "一部除外・警告" },
   { id: "error", label: "Error（全件失敗）" }
@@ -842,6 +854,21 @@ function showToast(msg) {
 
 function getActiveEvents() {
   if (STATE.uiState === "normal") return [];
+  if (STATE.uiState === "recentAlarm") {
+    const lastIdx = MOCK_DATA.weekly.length - 1;
+    const recentEv = {
+      id: "EV-RECENT", type: "drift", typeLabel: "長期傾向のずれ", techName: "SS-EWMA 平均（λ=0.10）",
+      direction: "down", level: "alarm",
+      startIdx: lastIdx - 3, endIdx: lastIdx, tauIdx: -1,
+      windowStart: lastIdx - 51, windowEnd: lastIdx,
+      startDate: MOCK_DATA.weekly[lastIdx - 3].date, endDate: MOCK_DATA.weekly[lastIdx].date,
+      spanWeeks: 4, tauDate: null,
+      actualKwh: 268.4, expKwh: 304.2, diffKwh: -35.8, avgDiffPt: -7.1, avgEff: 72.4, avgRef: 79.5,
+      overlaps: ["傾向ずれ：直近 4 週間で基準を下回る推移が継続中"],
+      techNote: "手法：SS-EWMA 平均（λ = 0.10）｜ 判定：下側・α = 0.005（異常アラート）の静的限界値（±0.5608）を超過。同一方向・ギャップ 2 週以内を 1 区間として集約（継続 4 週）。"
+    };
+    return [recentEv, ...MOCK_DATA.events];
+  }
   return MOCK_DATA.events;
 }
 
@@ -954,14 +981,25 @@ function renderAnomalyKPIs() {
   const card = document.getElementById("kpiStatusCard");
   const dot = document.getElementById("kpiStatusDot");
   const txt = document.getElementById("kpiStatusText");
+  const sub = document.getElementById("kpiStatusSub");
+  const latestIdx = MOCK_DATA.weekly.length - 1;
+  const recentDown = downAlarms.filter(e => e.endIdx >= latestIdx - 3);
+
   if (normalMode || downAlarms.length === 0) {
     card.className = "rounded-lg border border-emerald-200 bg-emerald-50/70 text-emerald-900 p-3 flex flex-col justify-between";
     dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
     txt.textContent = "正常";
-  } else {
+    sub.textContent = "全期間で低下異常の検知なし";
+  } else if (recentDown.length > 0) {
     card.className = "rounded-lg border border-red-200 bg-red-50/80 text-red-900 p-3 flex flex-col justify-between";
     dot.className = "w-2.5 h-2.5 rounded-full bg-red-600 shrink-0";
-    txt.textContent = "要確認（異常を検知）";
+    txt.textContent = "要確認（直近に異常を検知）";
+    sub.textContent = `直近 4 週以内に ${recentDown.length} 件の低下異常`;
+  } else {
+    card.className = "rounded-lg border border-emerald-200 bg-emerald-50/50 text-emerald-900 p-3 flex flex-col justify-between";
+    dot.className = "w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0";
+    txt.textContent = "現在は正常";
+    sub.textContent = `過去に ${downAlarms.length} 件の低下異常あり`;
   }
 
   const cSpike = downAlarms.filter(e => e.type === "spike").length;
@@ -1029,6 +1067,25 @@ function renderEventList() {
     el.onclick = () => {
       const id = el.dataset.ev;
       STATE.selectedEventId = STATE.selectedEventId === id ? null : id;
+      // 左一覧で選択した項目が右グラフで非表示設定なら自動で該当チェックを ON に同期
+      if (STATE.selectedEventId) {
+        const picked = getActiveEvents().find(e => e.id === STATE.selectedEventId);
+        if (picked) {
+          if (picked.direction === "up" && !STATE.showUp) {
+            STATE.showUp = true;
+            document.getElementById("chkShowUp").checked = true;
+          }
+          if (picked.level === "warn" && !STATE.showWarn) {
+            STATE.showWarn = true;
+            document.getElementById("chkShowWarn").checked = true;
+          }
+          if (!STATE.enabledTypes.has(picked.type)) {
+            STATE.enabledTypes.add(picked.type);
+            const chk = document.querySelector(`.chk-type[value="${picked.type}"]`);
+            if (chk) chk.checked = true;
+          }
+        }
+      }
       renderEventList();
       renderOverviewChart();
       renderDetailPanel();
@@ -1157,7 +1214,12 @@ function renderOverviewChart() {
       }
     ],
     yAxis: [
-      { type: "value", gridIndex: 0, min: 45, max: 100, axisLabel: { fontSize: 10, color: "#64748b", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f1f5f9" } } },
+      {
+        type: "value", gridIndex: 0,
+        min: v => Math.floor(Math.min(50, v.min - 4) / 5) * 5,
+        max: v => Math.ceil(Math.max(100, v.max + 4) / 5) * 5,
+        axisLabel: { fontSize: 10, color: "#64748b", formatter: "{value}%" }, splitLine: { lineStyle: { color: "#f1f5f9" } }
+      },
       { type: "category", gridIndex: 1, data: ["水準変化", "傾向ずれ", "突発値"], axisLabel: { fontSize: 10, color: "#475569" }, axisTick: { show: false }, axisLine: { show: false }, splitLine: { show: true, lineStyle: { color: "#f1f5f9" } } }
     ],
     series: [
@@ -1180,6 +1242,12 @@ function renderOverviewChart() {
           if (tauIdx >= 0 && tauIdx < sIdx) {
             const pTau = api.coord([tauIdx, yIdx]);
             children.push({ type: "line", shape: { x1: pTau[0], y1: p1[1], x2: p1[0], y2: p1[1] }, style: { stroke: api.style().fill, lineDash: [3, 2], lineWidth: 1.5 } });
+            // 変化点位置に ◇ マーカーを描画
+            children.push({
+              type: "polygon",
+              shape: { points: [[pTau[0], p1[1] - 4.5], [pTau[0] + 4.5, p1[1]], [pTau[0], p1[1] + 4.5], [pTau[0] - 4.5, p1[1]]] },
+              style: { fill: "#ffffff", stroke: api.style().fill, lineWidth: 1.8 }
+            });
           }
           if (sIdx === eIdx) {
             children.push({ type: "polygon", shape: { points: [[p1[0], p1[1] - 6], [p1[0] - 5, p1[1] + 5], [p1[0] + 5, p1[1] + 5]] }, style: api.style() });
@@ -1259,15 +1327,7 @@ function renderDetailPanel() {
   const dates = slice.map(w => w.date);
   const vals = slice.map(w => isRaw ? w.yRaw : w.ySa);
 
-  const splitIdx = ev.tauIdx >= 0 ? ev.tauIdx : ev.startIdx;
-  const beforeSlice = slice.filter(w => w.idx < splitIdx && !w.isSpike);
-  const afterSlice = slice.filter(w => w.idx >= splitIdx && !w.isSpike);
-  const meanBeforeSa = beforeSlice.length ? beforeSlice.reduce((s, w) => s + w.ySa, 0) / beforeSlice.length : 81.8;
-  const meanAfterSa = afterSlice.length ? afterSlice.reduce((s, w) => s + w.ySa, 0) / afterSlice.length : 75.0;
-
-  const levelBefore = slice.map(w => w.idx < splitIdx ? +(isRaw ? meanBeforeSa * (w.refSeasonal / 81.8) : meanBeforeSa).toFixed(2) : null);
-  const levelAfter = slice.map(w => w.idx >= splitIdx ? +(isRaw ? meanAfterSa * (w.refSeasonal / 81.8) : meanAfterSa).toFixed(2) : null);
-
+  const isShift = ev.type === "shift";
   const outliers = slice.filter(w => w.isSpike).map(w => ({
     value: [w.date, isRaw ? w.yRaw : w.ySa],
     itemStyle: { color: "#fff", borderColor: "#dc2626", borderWidth: 2.5 }
@@ -1288,24 +1348,43 @@ function renderDetailPanel() {
         symbol: "none", silent: true,
         data: [{ xAxis: ev.tauDate, lineStyle: { color: accentCol, type: "dashed", width: 2 }, label: { formatter: "推定変化点", color: accentCol, fontSize: 10 } }]
       } : undefined
-    },
-    {
-      name: isRaw ? "変化前水準（季節復元）" : "変化前水準（水平）", type: "line", yAxisIndex: 0, data: levelBefore, symbol: "none",
-      lineStyle: { color: "#64748b", width: 2.4 }, itemStyle: { color: "#64748b" }
-    },
-    {
-      name: isRaw ? "変化後水準（季節復元）" : "変化後水準（水平）", type: "line", yAxisIndex: 0, data: levelAfter, symbol: "none",
-      lineStyle: { color: accentCol, width: 2.8 }, itemStyle: { color: accentCol }
-    },
-    {
-      name: "除外された突発値", type: "scatter", yAxisIndex: 0, data: outliers, symbolSize: 10, z: 8,
-      itemStyle: { color: "#fff", borderColor: "#dc2626", borderWidth: 2.2 }
     }
   ];
 
+  // 種別に応じた基準線描き分け：shift のみ 2 水準段差線、drift/spike は逐次基準線
+  if (isShift) {
+    const splitIdx = ev.tauIdx >= 0 ? ev.tauIdx : ev.startIdx;
+    const beforeSlice = slice.filter(w => w.idx < splitIdx && !w.isSpike);
+    const afterSlice = slice.filter(w => w.idx >= splitIdx && !w.isSpike);
+    const meanBeforeSa = beforeSlice.length ? beforeSlice.reduce((s, w) => s + w.ySa, 0) / beforeSlice.length : 81.8;
+    const meanAfterSa = afterSlice.length ? afterSlice.reduce((s, w) => s + w.ySa, 0) / afterSlice.length : 75.0;
+    const levelBefore = slice.map(w => w.idx < splitIdx ? +(isRaw ? meanBeforeSa * (w.refSeasonal / 81.8) : meanBeforeSa).toFixed(2) : null);
+    const levelAfter = slice.map(w => w.idx >= splitIdx ? +(isRaw ? meanAfterSa * (w.refSeasonal / 81.8) : meanAfterSa).toFixed(2) : null);
+    const dShift = +(meanAfterSa - meanBeforeSa).toFixed(1);
+    ec.textContent = `${meanBeforeSa.toFixed(1)}% → ${meanAfterSa.toFixed(1)}% (${dShift >= 0 ? "+" : ""}${dShift} pt)`;
+    ec.className = `text-right font-bold num ${dShift < 0 ? "text-red-600" : "text-blue-600"}`;
+
+    series.push(
+      { name: isRaw ? "変化前水準（季節復元）" : "変化前水準（水平）", type: "line", yAxisIndex: 0, data: levelBefore, symbol: "none", lineStyle: { color: "#64748b", width: 2.4 }, itemStyle: { color: "#64748b" } },
+      { name: isRaw ? "変化後水準（季節復元）" : "変化後水準（水平）", type: "line", yAxisIndex: 0, data: levelAfter, symbol: "none", lineStyle: { color: accentCol, width: 2.8 }, itemStyle: { color: accentCol } }
+    );
+  } else {
+    const baseLine = slice.map(w => isRaw ? w.refSeasonal : w.refSa);
+    series.push(
+      { name: isRaw ? "季節基準線（通常水準）" : "基準水準（水平）", type: "line", yAxisIndex: 0, data: baseLine, symbol: "none", lineStyle: { color: "#64748b", width: 2, type: "dashed" }, itemStyle: { color: "#64748b" } }
+    );
+  }
+
+  series.push({
+    name: "除外された突発値", type: "scatter", yAxisIndex: 0, data: outliers, symbolSize: 10, z: 8,
+    itemStyle: { color: "#fff", borderColor: "#dc2626", borderWidth: 2.2 }
+  });
+
   const yAxes = [{
     type: "value", name: "発電効率 [%]", nameTextStyle: { fontSize: 10, color: "#64748b" },
-    min: 45, max: 100, axisLabel: { fontSize: 10, color: "#64748b" }, splitLine: { lineStyle: { color: "#f1f5f9" } }
+    min: v => Math.floor(Math.min(50, v.min - 4) / 5) * 5,
+    max: v => Math.ceil(Math.max(100, v.max + 4) / 5) * 5,
+    axisLabel: { fontSize: 10, color: "#64748b" }, splitLine: { lineStyle: { color: "#f1f5f9" } }
   }];
 
   if (STATE.zoomShowKwh) {
@@ -1529,7 +1608,7 @@ UI_STATES.forEach(s => {
   btn.onclick = () => {
     STATE.uiState = s.id;
     if (s.id === "powerOnly") STATE.activeView = "monthly";
-    if (s.id === "ready" || s.id === "normal" || s.id === "partialWarn") STATE.activeView = "anomaly";
+    if (s.id === "ready" || s.id === "recentAlarm" || s.id === "normal" || s.id === "partialWarn") STATE.activeView = "anomaly";
     if (s.id === "normal") STATE.selectedEventId = null;
     renderAll();
   };
@@ -1596,18 +1675,44 @@ document.querySelectorAll(".chk-type").forEach(chk => {
   };
 });
 
+function syncChartFiltersForEvent(evId) {
+  const picked = getActiveEvents().find(e => e.id === evId);
+  if (!picked) return;
+  if (picked.direction === "up" && !STATE.showUp) {
+    STATE.showUp = true;
+    document.getElementById("chkShowUp").checked = true;
+  }
+  if (picked.level === "warn" && !STATE.showWarn) {
+    STATE.showWarn = true;
+    document.getElementById("chkShowWarn").checked = true;
+  }
+  if (!STATE.enabledTypes.has(picked.type)) {
+    STATE.enabledTypes.add(picked.type);
+    const chk = document.querySelector(`.chk-type[value="${picked.type}"]`);
+    if (chk) chk.checked = true;
+  }
+}
+
 document.getElementById("btnCloseD").onclick = () => { STATE.selectedEventId = null; renderEventList(); renderOverviewChart(); renderDetailPanel(); };
 document.getElementById("btnPrevEv").onclick = () => {
   const list = getFilteredEvents();
   const idx = list.findIndex(e => e.id === STATE.selectedEventId);
   // 一覧は新しい順のため、古い方（時間軸の左＝前の検知）は idx + 1
-  if (idx >= 0 && idx < list.length - 1) { STATE.selectedEventId = list[idx + 1].id; renderEventList(); renderOverviewChart(); renderDetailPanel(); }
+  if (idx >= 0 && idx < list.length - 1) {
+    STATE.selectedEventId = list[idx + 1].id;
+    syncChartFiltersForEvent(STATE.selectedEventId);
+    renderEventList(); renderOverviewChart(); renderDetailPanel();
+  }
 };
 document.getElementById("btnNextEv").onclick = () => {
   const list = getFilteredEvents();
   const idx = list.findIndex(e => e.id === STATE.selectedEventId);
   // 一覧は新しい順のため、新しい方（時間軸の右＝次の検知）は idx - 1
-  if (idx > 0) { STATE.selectedEventId = list[idx - 1].id; renderEventList(); renderOverviewChart(); renderDetailPanel(); }
+  if (idx > 0) {
+    STATE.selectedEventId = list[idx - 1].id;
+    syncChartFiltersForEvent(STATE.selectedEventId);
+    renderEventList(); renderOverviewChart(); renderDetailPanel();
+  }
 };
 document.querySelectorAll("#zoomMetricSwitch button").forEach(btn => {
   btn.onclick = () => {
@@ -1626,7 +1731,8 @@ document.getElementById("btnResetCfg").onclick = () => {
   document.getElementById("cfgKw").value = "4.41";
   document.getElementById("cfgSlope").value = "1.5";
   document.getElementById("cfgLat").value = "35.438";
-  document.getElementById("cfgPhase1").value = "2019–2021";
+  document.getElementById("cfgPhase1Start").value = "2019";
+  document.getElementById("cfgPhase1End").value = "2021";
   document.getElementById("cfgAlphaAlarm").value = "0.005";
   document.getElementById("cfgAlphaWarn").value = "0.05";
   document.getElementById("cfgLambda").value = "0.10";
