@@ -232,6 +232,7 @@ def build_timeline_options(
 
     band_points: list[dict[str, Any]] = []
     mark_areas: list[list[dict[str, Any]]] = []
+    mark_lines: list[dict[str, Any]] = []
     band_mark_areas: list[list[dict[str, Any]]] = []
     has_selection = selected_event_id is not None
 
@@ -266,6 +267,46 @@ def build_timeline_options(
 
         base_opacity = 1.0 if ev.level == "alarm" else 0.72
         marker_opacity = 1.0 if is_selected else (0.50 if has_selection else base_opacity)
+
+        # CPD 確定イベントの推定変化点 τ̂：下段に白抜きダイヤ、選択中のみ上段に縦破線＋ラベル
+        if (
+            ev.method == "cpd"
+            and ev.level == "alarm"
+            and ev.tau_date is not None
+            and ev.tau_date in date_to_idx
+        ):
+            band_points.append(
+                {
+                    "value": [ev.tau_date, track_y],
+                    "eventId": ev.event_id,
+                    "eventLabel": (
+                        f"推定変化点 {ev.tau_date}（{method_display_label(ev.method)} / "
+                        f"{event_status_label(ev)}）"
+                    ),
+                    "symbol": "diamond",
+                    "symbolSize": 11 if is_selected else 8,
+                    "itemStyle": {
+                        "color": "#FFFFFF",
+                        "borderColor": color,
+                        "borderWidth": 2,
+                        "opacity": marker_opacity,
+                    },
+                }
+            )
+            if is_selected:
+                mark_lines.append(
+                    {
+                        "xAxis": ev.tau_date,
+                        "label": {
+                            "formatter": f"変化点 {ev.tau_date}",
+                            "fontSize": 10,
+                            "color": color,
+                            "distance": 4,
+                        },
+                        "lineStyle": {"color": color, "width": 1.6, "type": "dashed"},
+                    }
+                )
+
         for w_date in ev.week_dates:
             if w_date not in date_to_idx:
                 continue
@@ -366,9 +407,12 @@ def build_timeline_options(
                     "silent": True,
                     "label": {"show": False},
                     "data": mark_areas,
-                }
-                if mark_areas
-                else {},
+                },
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "data": mark_lines,
+                },
                 "z": 2,
             },
             {
@@ -381,9 +425,7 @@ def build_timeline_options(
                     "silent": True,
                     "label": {"show": False},
                     "data": band_mark_areas,
-                }
-                if band_mark_areas
-                else {},
+                },
                 "z": 4,
             },
         ],
@@ -559,12 +601,12 @@ def build_drilldown_options(
                     "silent": True,
                     "label": {"show": False},
                     "data": mark_areas,
-                }
-                if mark_areas
-                else {},
-                "markLine": {"silent": True, "symbol": "none", "data": mark_lines}
-                if mark_lines
-                else {},
+                },
+                "markLine": {
+                    "silent": True,
+                    "symbol": "none",
+                    "data": mark_lines,
+                },
                 "z": 3,
             },
             {

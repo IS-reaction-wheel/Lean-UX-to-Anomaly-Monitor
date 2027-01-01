@@ -309,3 +309,38 @@ def test_timeline_aligns_grids_splits_disjoint_shading_and_highlights_lower_band
     )
     _, tech = build_event_causal_memo(ev_split, AnalysisConfig(), th)
     assert "3.420" in tech
+
+
+def test_timeline_cpd_changepoint_diamond_and_clear_selection_resets_mark_data() -> None:
+    """CPD 変化点白抜きダイヤ・選択時縦破線が表示され、選択解除時は空 data=[] を返す."""
+    weekly = _make_weekly_points(80)
+    cpd_ev = AnomalyEvent(
+        event_id="EV-TAU",
+        method="cpd",
+        direction="lower",
+        level="alarm",
+        start_date=weekly[40].week_mid_date,
+        end_date=weekly[43].week_mid_date,
+        span_weeks=4,
+        tau_date=weekly[30].week_mid_date,
+        pre_level_sa=0.91,
+        post_level_sa=0.84,
+        diff_pt=-7.0,
+        diff_kwh=-50.0,
+        week_dates=[weekly[i].week_mid_date for i in range(40, 44)],
+    )
+    opt_sel = build_timeline_options(weekly, [cpd_ev], selected_event_id="EV-TAU")
+    band_points = opt_sel["series"][2]["data"]
+    diamonds = [pt for pt in band_points if pt["symbol"] == "diamond"]
+    assert len(diamonds) == 1
+    assert diamonds[0]["value"][0] == weekly[30].week_mid_date
+    assert diamonds[0]["itemStyle"]["color"] == "#FFFFFF"
+    assert diamonds[0]["itemStyle"]["borderColor"] == "#DC2626"
+    # 選択中は上段に変化点縦破線が表示される
+    assert len(opt_sel["series"][1]["markLine"]["data"]) == 1
+    assert opt_sel["series"][1]["markLine"]["data"][0]["xAxis"] == weekly[30].week_mid_date
+
+    # 選択解除時は ECharts マージ残存を防ぐため明示的に data: [] を返す
+    opt_none = build_timeline_options(weekly, [cpd_ev], selected_event_id=None)
+    assert opt_none["series"][1]["markLine"]["data"] == []
+    assert opt_none["series"][2]["markArea"]["data"] == []

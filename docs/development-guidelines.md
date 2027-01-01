@@ -33,6 +33,10 @@
    - `await` 後のすべての UI 操作（`ui.notify`, `.refresh()`, `.update()`, `upload.reset()`）は、`if not client.is_deleted: with client:` の中で実行する（スロット削除例外・処理中リロード例外の防止）。
    - `on_multi_upload` の先頭で `if state.is_loading: return` と書いて自前スキップしない（`on_begin_upload` 発火順との競合回避）。二重投入防止は Loading 中の UI 無効化で行う。
 4. **XSS 防御**：`ui.html()` での生 HTML 組み立て（特にファイル名・ユーザー入力の埋め込み）は原則禁止とし、`ui.element(...)`＋Tailwind＋`.on('click', ...)` を使用する。
+5. **スクロール維持と ECharts インプレース更新**：
+   - 指標切替やフィルタ操作などチャート表示のみの変化では、`@ui.refreshable` で画面全体を再構築せず、既存 `ui.echart` インスタンスの `options` を更新して `chart.update()` する（DOM 高さ消失によるページ最上部へのスクロール飛びを防止）。
+   - `chart.update()` で `markArea` / `markLine` を消去する際は空辞書 `{}` ではなく明示的に `{"silent": True, "data": []}` を渡す（ECharts のデフォルトマージ動作による前回ハイライトの残存防止）。
+   - 非同期処理を呼び出すボタンハンドラは `ui.timer(lambda: async_fn())` ではなく `async def` コールバックで直接 `await` する。
 
 ---
 

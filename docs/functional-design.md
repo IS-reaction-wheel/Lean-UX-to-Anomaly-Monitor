@@ -169,6 +169,14 @@ classDiagram
         +int joined_days
         +int excluded_power_incomplete_days
         +int excluded_weather_missing_days
+        +AppliedThresholds | None thresholds
+    }
+
+    class AppliedThresholds {
+        +float ewma_alarm_limit
+        +float ewma_warn_limit
+        +float cpd_alarm_limit_at_window
+        +float cpd_warn_limit_at_window
     }
 
     class HealthSummary {
@@ -222,6 +230,7 @@ classDiagram
     AnomalyAnalysisResult "1" *-- "1" HealthSummary
     AnomalyAnalysisResult "1" *-- "*" WeeklyEfficiencyPoint
     AnomalyAnalysisResult "1" *-- "*" AnomalyEvent
+    AnomalyAnalysisResult "1" *-- "0..1" AppliedThresholds
 ```
 
 #### エラー種別と原因・対処マッピング（CR-13）
@@ -312,9 +321,11 @@ stateDiagram-v2
 | `selected_event_id` | `str \| None` | `None` | 異常モニタリング側で選択中のイベント ID（`None` 時は D 非表示） |
 | `efficiency_mode` | `Literal["raw", "sa"]` | `"raw"` | C の指標切替（既定：未調整 $Y_w$＋季節復元基準線／切替：季節調整後 $Y_w^{\mathrm{sa,mult}}$） |
 | `drilldown_efficiency_mode` | `Literal["sa", "raw"]` | `"sa"` | D の 52 週ズーム指標切替（既定：季節調整後／切替：未調整） |
-| `show_upper_events` | `bool` | `False` | 上振れ（上側イベント）の表示 ON/OFF（既定 OFF） |
-| `show_warn_level` | `bool` | `False` | 注意レベル（既定 $\alpha = 0.01$）の表示 ON/OFF（既定 OFF） |
-| `event_list_filter` | `Literal["lower_only", "all"]` | `"lower_only"` | B2 イベント一覧のフィルタ（低下のみ／すべて） |
+| `drilldown_show_kwh` | `bool` | `False` | D の週次実発電量（kWh/週）重ね表示 ON/OFF（既定 OFF） |
+| `show_upper_events` | `bool` | `False` | C 上振れ（上側イベント）の表示 ON/OFF（既定 OFF） |
+| `show_warn_level` | `bool` | `False` | C 注意レベル（既定 $\alpha = 0.01$）の表示 ON/OFF（既定 OFF） |
+| `list_show_upper` | `bool` | `False` | B2 検知一覧に上振れを含めるか（独立トグル、既定 OFF） |
+| `list_show_warn` | `bool` | `False` | B2 検知一覧に軽微（注意レベル）を含めるか（独立トグル、既定 OFF） |
 | `enabled_methods` | `set[Literal["t2", "ewma", "cpd"]]` | `{"t2", "ewma", "cpd"}` | C の 3 種別イベント帯フィルタ |
 | `settings_open` | `bool` | `False` | F 詳細設定ドロワーの開閉状態 |
 | `focus_year` / `selected_ym` / `active_tab` / `show_monthly_series` / `show_rolling_12m` | 既存と同じ | 既存と同じ | E（月次経年比較タブ）側の独立した選択状態（異常モニタリング側と干渉させない） |
@@ -324,12 +335,12 @@ stateDiagram-v2
 | エリア | コンポーネント | 再描画単位 | 主な責務と採用パターン |
 |:---|:---|:---|:---|
 | **A** | `upload_area` | `@ui.refreshable` | ・**2 スロット読み込み口**（①発電量 CSV／②気象データ CSV）：各スロット独立の非表示 `ui.upload(multiple=True, auto_upload=True, max_file_size=10MB)` と D&D・ファイル選択・フォルダ選択（`<input webkitdirectory>` → `qRef.addFiles()`）を保持。<br>・Empty 時は 2 スロット大型枠＋使い方案内（CR-11）、Ready 時はコンパクトバー（各スロットの件数・期間、使い方ボタン、詳細設定ボタン）＋カスタム設定バッジ。<br>・一部除外時は「一部ファイルを除外して表示中（結果に欠けあり）」の閉じられない警告バナーを常時表示。 |
-| **B1** | `health_summary` | `@ui.refreshable` | ・異常モニタリング上部のサマリーカード：対象期間・完全週数・Phase I 期間、最新週効率と基準差（pt）、効率低下確定件数（3 種別内訳）、現在の状態バッジ（直近 4 週基準の 3 段階）。 |
-| **B2** | `anomaly_event_list` | `@ui.refreshable` | ・異常モニタリング左ペイン：集約・統合済み検知区間の**時間順（新しい順）**リスト（低下のみ／すべて切替）。日常語種別ラベル（`単発の突発値`／`長期傾向のずれ`／`直近 1 年の水準変化`）、状態バッジ、期間・継続週数・基準差を表示。選択で C のハイライトと D の展開へ連動（選択項目が C で非表示設定なら自動で該当フィルタを ON に同期）。 |
-| **C** | `efficiency_timeline` | `@ui.refreshable` | ・異常モニタリング右ペイン：表示切替バー（未調整／季節調整後、上振れ ON/OFF、注意レベル ON/OFF、3 種別フィルタ）、色凡例（赤＝効率低下／黄＝注意／青＝上振れ）、`ui.echart` による週次発電効率グラフ＋直下に密着する 3 種別イベント帯、ホバー数値詳細（実発電量・期待発電量・差分・効率差）。<br>・下端に判断上の注意書き（CR-10）、除外データ注記（折りたたみ、CR-8）、読み方ガイド（展開式、CR-12：ここで初めて専門名 $T^2$/SS-EWMA/CPD を補足開示）。 |
-| **D** | `anomaly_drilldown` | `@ui.refreshable` | ・イベント選択時、C の直下に展開する詳細診断エリア：ヘッダー（種別・期間・変化点・前後イベント移動ボタン・閉じるボタン）、52 週ズーム `ui.echart`（既定：季節調整後、CPD は 2 水準段差線・SS-EWMA/$T^2$ は逐次基準線を描き分け、Y 軸上限自動スケール、実発電量重ね表示、継続異常帯＋除外突発値マーカー）、定量影響カード（期待発電量差 kWh・効率差 pt・計算定義折りたたみ）、3 種別の因果メモ（統計的根拠の折りたたみ付き）。 |
+| **B1** | `health_summary` | `@ui.refreshable` | ・異常モニタリング上部の 4 枚独立 KPI カード：現在の状態（直近 4 週基準 3 段階・色付きカード＋ドット）、異常検知件数（低下側・3 種別内訳）、最新週効率と基準差（pt）、監視対象期間（完全週・Phase I）。 |
+| **B2** | `anomaly_event_list` | `@ui.refreshable` | ・異常モニタリング左ペイン：集約・統合済み検知区間の**時間順（新しい順）**リスト。効率低下（確定）を基本とし、「上振れ」「軽微(注意)」を独立チェックボックスで切替。方向・レベル別の選択枠色（赤／青／黄）でハイライトし、選択で C のインプレース更新と D の展開へ連動。 |
+| **C** | `efficiency_timeline` | `@ui.refreshable`＋インプレース `chart.update()` | ・異常モニタリング右ペイン：表示切替バー（未調整／季節調整後、上振れ・注意・3 種別フィルタ）、色凡例（◇変化点含む）＋［選択解除］ボタン、上下軸統一（`left: 112`）の `ui.echart`（発報サブ区間ごとの網掛け・CPD 変化点白抜きダイヤ＆選択時縦破線・下段選択ハイライト枠）。指標・フィルタ切替は DOM 再構築せず `chart.update()` でスクロール位置を維持。<br>・下端に読み方ガイド（展開式、CR-12）と除外データ注記（折りたたみ、CR-8）を配置。 |
+| **D** | `anomaly_drilldown` | `@ui.refreshable`＋インプレース `chart.update()` | ・イベント選択時、C の直下に展開する詳細診断エリア：ヘッダー（種別・期間・変化点・前後移動・閉じる）、52 週ズーム `ui.echart`（既定季節調整後／未調整切替・週次実発電量重ねチェックボックス、いずれも `chart.update()` でスクロール維持、方向・レベル別色分け）、定量影響カード（実発電量合計・期待発電量合計・差分 kWh・平均効率変化＋計算定義折りたたみ）、合流検知＆因果メモ（適用しきい値を含む統計的根拠の折りたたみ付き）。 |
 | **E** | 既存 4 コンポーネント（`monthly_comparison`, `continuous_chart`, `daily_drilldown`, `annual_table`） | `@ui.refreshable` | ・タブ 2（月次経年比較）内に既存構成をそのまま配置。発電量 CSV のみ投入時は自動でタブ 2 を表示し、タブ 1 には気象データ追加案内を表示。 |
-| **F** | `settings_drawer` | `@ui.refreshable` | ・ヘッダー右端の歯車ボタンで開閉する右ドロワー：設備定数（定格容量・屋根勾配・緯度）、Phase I 期間（開始年〜終了年）、SPC パラメータ（確定 $\alpha$・注意 $\alpha$・$\lambda$・CPD 窓幅）、［既定値に戻す］・［適用して再計算］ボタン。 |
+| **F** | `settings_drawer` | `ui.dialog`（右ドロワー） | ・ヘッダー右端の歯車ボタンで開閉する右ドロワー：設備定数（定格容量・屋根勾配・緯度）、Phase I 期間、SPC パラメータ（確定 $\alpha$・注意 $\alpha$ `0.01/0.03/0.05`・$\lambda$・CPD 窓幅 `26/52/104`）、現在の適用しきい値（参考）表示、［既定値に戻す］・［適用して再計算］ボタン（`async` コールバックで直接再解析）。 |
 
 ### 5.3 非同期実行とクライアント生存ガード
 - ファイル受領または詳細設定の「適用して再計算」後、`is_loading = True` にして UI をリフレッシュし、`await run.io_bound(use_case.execute, ...)` でバックエンドを実行する。

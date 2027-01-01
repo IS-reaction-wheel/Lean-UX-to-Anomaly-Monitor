@@ -17,6 +17,7 @@ def render_efficiency_timeline(
     anomaly: AnomalyAnalysisResult,
     *,
     on_select_event: Callable[[str], None],
+    on_clear_selection: Callable[[], None],
 ) -> Callable[[], None]:
     """異常モニタリング右ペイン（全体俯瞰タイムライン）を描画し、チャート更新関数を返す.
 
@@ -37,6 +38,7 @@ def render_efficiency_timeline(
     chk_upper_holder: list[ui.checkbox] = []
     chk_warn_holder: list[ui.checkbox] = []
     chk_method_holders: dict[MethodKey, ui.checkbox] = {}
+    btn_clear_holder: list[ui.button] = []
 
     def _refresh_chart_in_place() -> None:
         if not chart_holder:
@@ -76,6 +78,8 @@ def render_efficiency_timeline(
             wanted = mk in state.enabled_methods
             if chk.value != wanted:
                 chk.value = wanted
+        if btn_clear_holder:
+            btn_clear_holder[0].set_visibility(state.selected_event_id is not None)
 
     def _set_mode(mode: EfficiencyMode) -> None:
         if state.efficiency_mode == mode:
@@ -156,17 +160,30 @@ def render_efficiency_timeline(
                     ).props("dense size=xs")
                     chk_method_holders[mk] = chk_m
 
-        # 色凡例
-        with ui.row().classes("w-full items-center gap-4 text-[10px] text-slate-500 flex-wrap"):
-            with ui.row().classes("items-center gap-1"):
-                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-red-600")
-                ui.label("異常（低下・優先確認）")
-            with ui.row().classes("items-center gap-1"):
-                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-amber-500")
-                ui.label("注意レベル（軽微）")
-            with ui.row().classes("items-center gap-1"):
-                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-blue-600")
-                ui.label("上振れ（参考）")
+        # 色凡例＋選択解除ボタン
+        with ui.row().classes(
+            "w-full items-center justify-between gap-2 text-[10px] text-slate-500 flex-wrap"
+        ):
+            with ui.row().classes("items-center gap-4 flex-wrap"):
+                with ui.row().classes("items-center gap-1"):
+                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-red-600")
+                    ui.label("異常（低下・優先確認）")
+                with ui.row().classes("items-center gap-1"):
+                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-amber-500")
+                    ui.label("注意レベル（軽微）")
+                with ui.row().classes("items-center gap-1"):
+                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-blue-600")
+                    ui.label("上振れ（参考）")
+                with ui.row().classes("items-center gap-1"):
+                    ui.label("◇").classes("text-xs font-bold text-red-600 leading-none")
+                    ui.label("推定変化点（水準変化）")
+
+            btn_clear = ui.button(
+                "× 選択解除",
+                on_click=on_clear_selection,
+            ).props("outline dense size=xs color=grey-8 no-caps")
+            btn_clear.set_visibility(state.selected_event_id is not None)
+            btn_clear_holder.append(btn_clear)
 
         # ECharts 全体俯瞰タイムライン
         options = build_timeline_options(

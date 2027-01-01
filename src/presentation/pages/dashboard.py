@@ -439,6 +439,7 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
                     state,
                     state.result.anomaly,
                     on_select_event=select_event,
+                    on_clear_selection=close_drilldown,
                 )
 
             @ui.refreshable
