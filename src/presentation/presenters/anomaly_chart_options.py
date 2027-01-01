@@ -301,7 +301,7 @@ def build_timeline_options(
                             "formatter": f"変化点 {ev.tau_date}",
                             "fontSize": 10,
                             "color": color,
-                            "distance": 4,
+                            "distance": 2,
                         },
                         "lineStyle": {"color": color, "width": 1.6, "type": "dashed"},
                     }
@@ -340,13 +340,14 @@ def build_timeline_options(
         "axisPointer": {"link": [{"xAxisIndex": "all"}]},
         "legend": {
             "top": 0,
-            "right": 12,
+            "right": 18,
+            "itemHeight": 10,
             "textStyle": {"fontSize": 11, "color": "#475569"},
             "data": [eff_name, base_name],
         },
         "grid": [
-            {"left": 112, "right": 18, "top": 28, "height": "58%"},
-            {"left": 112, "right": 18, "top": "73%", "height": "21%"},
+            {"left": 112, "right": 18, "top": 44, "height": "52%"},
+            {"left": 112, "right": 18, "top": "74%", "height": "20%"},
         ],
         "xAxis": [
             {
