@@ -39,6 +39,9 @@ def test_domain_layer_has_no_external_or_outer_dependencies() -> None:
         (
             "nicegui",
             "pandas",
+            "numpy",
+            "scipy",
+            "statsmodels",
             "src.application",
             "src.infrastructure",
             "src.presentation",
@@ -51,7 +54,16 @@ def test_application_layer_does_not_depend_on_outer_layers() -> None:
     """Application 層は NiceGUI・pandas・Infrastructure・Presentation へ依存しない."""
     _assert_no_forbidden_imports(
         "application",
-        ("nicegui", "pandas", "src.infrastructure", "src.presentation", "notebook"),
+        (
+            "nicegui",
+            "pandas",
+            "numpy",
+            "scipy",
+            "statsmodels",
+            "src.infrastructure",
+            "src.presentation",
+            "notebook",
+        ),
     )
 
 
@@ -67,7 +79,7 @@ def test_presentation_layer_is_decoupled_from_pandas_and_infrastructure() -> Non
     """Presentation 層は pandas および Infrastructure 実装へ直接依存しない."""
     _assert_no_forbidden_imports(
         "presentation",
-        ("pandas", "src.infrastructure", "notebook"),
+        ("pandas", "numpy", "scipy", "statsmodels", "src.infrastructure", "notebook"),
     )
 
 
@@ -75,5 +87,5 @@ def test_presenters_are_pure_and_independent_of_nicegui() -> None:
     """Presentation 層の presenters/ は NiceGUI に依存しない純粋関数群である."""
     _assert_no_forbidden_imports(
         "presentation/presenters",
-        ("nicegui", "pandas", "src.infrastructure", "notebook"),
+        ("nicegui", "pandas", "numpy", "scipy", "statsmodels", "src.infrastructure", "notebook"),
     )

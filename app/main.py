@@ -13,13 +13,19 @@ if not getattr(sys, "frozen", False):
 
 from nicegui import native, ui  # noqa: E402
 
-from src.application.ports import CsvSchemaConfig  # noqa: E402
+from src.application.ports import CsvSchemaConfig, WeatherCsvSchemaConfig  # noqa: E402
 from src.application.use_cases.analyze_solar_data import (  # noqa: E402
     AnalyzeSolarDataUseCase,
 )
 from src.infrastructure.ingestion.csv_parser import PandasCsvParser  # noqa: E402
 from src.infrastructure.ingestion.time_series_merger import (  # noqa: E402
     LastWinsTimeSeriesMerger,
+)
+from src.infrastructure.ingestion.weather_csv_parser import (  # noqa: E402
+    PandasWeatherCsvParser,
+)
+from src.infrastructure.ingestion.weather_series_merger import (  # noqa: E402
+    LastWinsWeatherSeriesMerger,
 )
 from src.presentation.pages.dashboard import register_dashboard_page  # noqa: E402
 
@@ -35,7 +41,14 @@ def create_use_case() -> AnalyzeSolarDataUseCase:
     """
     parser = PandasCsvParser(schema=CsvSchemaConfig())
     merger = LastWinsTimeSeriesMerger()
-    return AnalyzeSolarDataUseCase(parser=parser, merger=merger)
+    weather_parser = PandasWeatherCsvParser(schema=WeatherCsvSchemaConfig())
+    weather_merger = LastWinsWeatherSeriesMerger()
+    return AnalyzeSolarDataUseCase(
+        parser=parser,
+        merger=merger,
+        weather_parser=weather_parser,
+        weather_merger=weather_merger,
+    )
 
 
 def _print_startup_banner(url: str) -> None:
@@ -45,7 +58,7 @@ def _print_startup_banner(url: str) -> None:
         url: ローカルサーバーのアクセス先 URL。
     """
     print("=" * 60, flush=True)
-    print("太陽光発電量チェッカー を起動しています...", flush=True)
+    print("太陽光発電 異常モニター を起動しています...", flush=True)
     print(f"URL: {url}", flush=True)
     print(
         "ブラウザが自動で開かない場合は、上記 URL をブラウザで開いてください。",
@@ -65,7 +78,7 @@ def main() -> None:
     port = native.find_open_port(start_port=_DEFAULT_START_PORT, host=_HOST)
     _print_startup_banner(f"http://{_HOST}:{port}")
     ui.run(
-        title="太陽光発電量チェッカー",
+        title="太陽光発電 異常モニター",
         host=_HOST,
         port=port,
         show=True,

@@ -76,6 +76,16 @@ class PandasCsvParser:
         try:
             text = raw_file.content.decode(self._schema.encoding)
         except UnicodeDecodeError:
+            try:
+                cp932_head = raw_file.content[:400].decode("cp932", errors="ignore")
+            except LookupError:
+                cp932_head = ""
+            if "ダウンロードした時刻" in cp932_head or "年月日" in cp932_head:
+                return self._excluded(
+                    name=name,
+                    cause="気象データ CSV が発電量スロットへ投入されています（スロット種別不一致）",
+                    fix="気象庁 CSV は右側の「気象データ CSV」スロットへ投入してください",
+                )
             return self._excluded(
                 name=name,
                 cause="文字コードが不正です（UTF-8 として読み込めません）",

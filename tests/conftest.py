@@ -95,3 +95,30 @@ def records_to_csv_bytes(
     text = "\n".join(lines) + "\n"
     encoding = "utf-8-sig" if with_bom else "utf-8"
     return text.encode(encoding)
+
+
+def make_weather_csv_bytes(
+    rows: list[tuple[str, str, str]],
+    *,
+    encoding: str = "cp932",
+) -> bytes:
+    """気象庁横浜 CSV 形式（先頭 6 行メタ情報＋日次行）のバイト列を生成する.
+
+    Args:
+        rows: `(年月日, 平均気温, 日照時間)` の文字列タプル一覧。
+        encoding: エンコーディング（既定 `cp932`）。
+
+    Returns:
+        気象庁 CSV のバイト列。
+    """
+    header_lines = [
+        "ダウンロードした時刻：2026/12/25 12:00:00",
+        "",
+        ",横浜,横浜,横浜,横浜,横浜",
+        "年月日,最高気温(℃),平均気温(℃),最低気温(℃),日照時間(時間),日照時間(時間)",
+        ",,,,,現象なし情報",
+        ",,,,,",
+    ]
+    data_lines = [f"{d},20.0,{t},10.0,{s},0" for d, t, s in rows]
+    text = "\n".join(header_lines + data_lines) + "\n"
+    return text.encode(encoding)

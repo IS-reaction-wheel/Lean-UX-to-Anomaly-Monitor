@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Literal
 
 
@@ -17,6 +17,35 @@ class RawFileInput:
 
     name: str
     content: bytes
+
+
+@dataclass(frozen=True)
+class AnalysisConfig:
+    """解析設定プロファイル（裏の詳細設定画面および既定値契約）.
+
+    Attributes:
+        latitude_deg: 観測地点緯度（度、既定：横浜地方気象台 35°26.3'）。
+        roof_slope: 屋根勾配（寸 / 10、既定：0.15）。
+        rated_capacity_kw: アレイ定格容量（kW、既定：4.41）。
+        phase1_start_year: 季節調整基準期間（Phase I）開始年（既定：2019）。
+        phase1_end_year: 季節調整基準期間（Phase I）終了年（既定：2021）。
+        alpha_alarm: 確定アラート有意水準（既定：0.005）。
+        alpha_warn: 注意レベル有意水準（既定：0.05）。
+        ewma_lambda: SS-EWMA 平滑化係数（既定：0.10）。
+        cpd_window_weeks: CPD スライディングウィンドウ幅（既定：52 週）。
+        top_n_days: 月次日次詳細の補助指標（上位 N 日平均）の日数（既定：5）。
+    """
+
+    latitude_deg: float = 35.0 + 26.3 / 60.0
+    roof_slope: float = 0.15
+    rated_capacity_kw: float = 4.41
+    phase1_start_year: int = 2019
+    phase1_end_year: int = 2021
+    alpha_alarm: float = 0.005
+    alpha_warn: float = 0.05
+    ewma_lambda: float = 0.10
+    cpd_window_weeks: int = 52
+    top_n_days: int = 5
 
 
 @dataclass(frozen=True)
@@ -38,7 +67,7 @@ class FileValidationResult:
 
 @dataclass(frozen=True)
 class PeriodMeta:
-    """読み込み済みデータ全体のメタ情報.
+    """読み込み済み発電量データ全体のメタ情報.
 
     Attributes:
         period_label: 対象期間の表示用ラベル（例: `2018/10/04 〜 2026/12/25`）。
@@ -57,6 +86,31 @@ class PeriodMeta:
     valid_file_count: int
     excluded_file_count: int
     record_count: int
+
+
+@dataclass(frozen=True)
+class WeatherPeriodMeta:
+    """読み込み済み気象データ全体のメタ情報.
+
+    Attributes:
+        period_label: 対象期間の表示用ラベル（例: `2018/01/01 〜 2026/12/25`）。
+        start_date: 開始日 `(year, month, day)`。
+        end_date: 終了日 `(year, month, day)`。
+        file_count: 投入された総ファイル数。
+        valid_file_count: 正常に読み込まれたファイル数。
+        excluded_file_count: 異常により除外されたファイル数。
+        valid_days: 結合・重複排除後の有効気象日数。
+        excluded_missing_days: 欠損（片側 NaN 含む）により除外された行数合計。
+    """
+
+    period_label: str
+    start_date: tuple[int, int, int]
+    end_date: tuple[int, int, int]
+    file_count: int
+    valid_file_count: int
+    excluded_file_count: int
+    valid_days: int
+    excluded_missing_days: int
 
 
 @dataclass(frozen=True)
@@ -185,13 +239,141 @@ class AnnualSummary:
 
 
 @dataclass(frozen=True)
+class HealthSummary:
+    """異常モニタリング上部の設備健全性サマリー DTO.
+
+    Attributes:
+        health_state: 直近 4 週基準の 3 段階状態。
+        period_label: 監視対象期間ラベル。
+        complete_weeks: 監視対象の完全週数。
+        phase1_label: Phase I 基準期間ラベル。
+        latest_efficiency: 最新週の未調整発電効率（小数）。
+        latest_baseline_efficiency: 最新週の季節復元基準効率（小数）。
+        latest_diff_pt: 最新週の基準差（pt）。
+        lower_alarm_count: 下側（効率低下）確定アラートイベント総数。
+        lower_t2_count: 下側確定の逐次 T² イベント数。
+        lower_ewma_count: 下側確定の SS-EWMA イベント数。
+        lower_cpd_count: 下側確定の CPD イベント数。
+    """
+
+    health_state: Literal["active_anomaly", "past_anomaly", "normal"]
+    period_label: str
+    complete_weeks: int
+    phase1_label: str
+    latest_efficiency: float | None
+    latest_baseline_efficiency: float | None
+    latest_diff_pt: float | None
+    lower_alarm_count: int
+    lower_t2_count: int
+    lower_ewma_count: int
+    lower_cpd_count: int
+
+
+@dataclass(frozen=True)
+class WeeklyEfficiencyPoint:
+    """週次発電効率および基準線の 1 ポイント DTO.
+
+    Attributes:
+        week_mid_date: 週代表日（木曜日、`YYYY-MM-DD`）。
+        week_start_date: 週開始日（月曜日、`YYYY-MM-DD`）。
+        actual_kwh: 週次実発電量（kWh/週）。
+        theoretical_kwh: 週次理論発電量（kWh/週）。
+        efficiency: 未調整発電効率（小数）。
+        seasonal_index: 乗法季節指数 I(t_w)。
+        sa_efficiency: 季節調整後効率（小数）。
+        baseline_sa_efficiency: Welford 逐次基準平均（小数）。
+        baseline_restored_efficiency: 季節復元基準線（小数）。
+        expected_kwh: 期待発電量（kWh/週）。
+        is_phase1: Phase I 期間に属するか。
+        is_t2_excluded: 逐次 T² 確定アラートで母数保護除外された点か。
+    """
+
+    week_mid_date: str
+    week_start_date: str
+    actual_kwh: float
+    theoretical_kwh: float
+    efficiency: float
+    seasonal_index: float | None
+    sa_efficiency: float | None
+    baseline_sa_efficiency: float | None
+    baseline_restored_efficiency: float | None
+    expected_kwh: float | None
+    is_phase1: bool
+    is_t2_excluded: bool
+
+
+@dataclass(frozen=True)
+class AnomalyEvent:
+    """集約・統合済みの異常イベント DTO.
+
+    Attributes:
+        event_id: 一意なイベント ID（例: `EV-1`）。
+        method: 手法識別子（`"t2"` / `"ewma"` / `"cpd"`）。
+        direction: 異常方向（`"lower"` / `"upper"`）。
+        level: 判定レベル（`"alarm"` / `"warn"`）。
+        start_date: 開始週代表日（`YYYY-MM-DD`）。
+        end_date: 終了週代表日（`YYYY-MM-DD`）。
+        span_weeks: 開始〜終了のスパン週数。
+        tau_date: CPD 推定変化点の週代表日（非 CPD は `None`）。
+        pre_level_sa: CPD 変化点前の季節調整後効率平均（小数）。
+        post_level_sa: CPD 変化点後の季節調整後効率平均（小数）。
+        diff_pt: 基準との効率差（pt）。
+        diff_kwh: 期間合計の期待発電量差（kWh）。
+        week_dates: 発報した週代表日リスト（`YYYY-MM-DD`）。
+    """
+
+    event_id: str
+    method: Literal["t2", "ewma", "cpd"]
+    direction: Literal["lower", "upper"]
+    level: Literal["alarm", "warn"]
+    start_date: str
+    end_date: str
+    span_weeks: int
+    tau_date: str | None
+    pre_level_sa: float | None
+    post_level_sa: float | None
+    diff_pt: float | None
+    diff_kwh: float | None
+    week_dates: list[str]
+
+
+@dataclass(frozen=True)
+class AnomalyAnalysisResult:
+    """異常検知パイプライン（物理モデル・季節調整・SPC）の出力契約.
+
+    Attributes:
+        status: 実行結果（`"ok"` / `"insufficient_data"` / `"no_overlap"`）。
+        status_message: 算出不可・不足時の案内文言（正常時は `None`）。
+        config: 計算に使用した `AnalysisConfig`。
+        summary: 設備健全性サマリー。
+        weekly: 週次発電効率・基準線系列一覧。
+        events: 集約・統合済み異常イベント一覧（新しい順）。
+        excluded_incomplete_weeks: 内部結合後に 7 日未満で除外された不完全週数。
+        joined_days: 発電量完全日×有効気象日の内部結合日数。
+        excluded_power_incomplete_days: 発電量側の不完全日数。
+        excluded_weather_missing_days: 気象側の欠損除外日数。
+    """
+
+    status: Literal["ok", "insufficient_data", "no_overlap"]
+    status_message: str | None
+    config: AnalysisConfig
+    summary: HealthSummary
+    weekly: list[WeeklyEfficiencyPoint]
+    events: list[AnomalyEvent]
+    excluded_incomplete_weeks: int
+    joined_days: int
+    excluded_power_incomplete_days: int
+    excluded_weather_missing_days: int
+
+
+@dataclass(frozen=True)
 class AnalysisResult:
     """太陽光発電データ解析ユースケースの出力契約.
 
     Attributes:
         status: 全体結果（`"ok"` 全件正常 / `"partial"` 一部除外 / `"error"` 全件失敗）。
-        files: ファイル単位の検証結果一覧。
-        meta: メタ情報（全件失敗時は `None`）。
+        files: 発電量ファイル単位の検証結果一覧。
+        meta: 発電量メタ情報（全件失敗時は `None`）。
         years: 対象年リスト（昇順）。
         monthly: 月次集計レコード一覧。
         baseline: 月別基準レンジ一覧（1〜12 月）。
@@ -201,6 +383,9 @@ class AnalysisResult:
         aux_metric: 補助指標一覧。
         annual: 年別集計サマリ一覧。
         error_summary: 全件失敗時の要約エラーメッセージ。
+        weather_files: 気象ファイル単位の検証結果一覧（未投入時は空）。
+        weather_meta: 気象データメタ情報（未投入・全件失敗時は `None`）。
+        anomaly: 異常検知パイプライン結果（気象未投入時は `None`）。
     """
 
     status: Literal["ok", "partial", "error"]
@@ -215,3 +400,6 @@ class AnalysisResult:
     aux_metric: list[AuxMetricPoint]
     annual: list[AnnualSummary]
     error_summary: str | None = None
+    weather_files: list[FileValidationResult] = field(default_factory=list)
+    weather_meta: WeatherPeriodMeta | None = None
+    anomaly: AnomalyAnalysisResult | None = None
