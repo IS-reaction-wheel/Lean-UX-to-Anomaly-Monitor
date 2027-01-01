@@ -53,11 +53,10 @@
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、[要件定義](ux/scope-requirements_anomaly.md), [情報設計書とワイヤーフレーム](ux/information-architecture_anomaly.md)を作成。
 6. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)の作成。
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、デザインモックを作成。
-7. フロントエンド部分の事前検証。
-    - TBD
-8. 仕様駆動開発（SDD）によるフロントエンド + バックエンドの実装。
-    - TBD
-9. `PyInstaller` によるパッケージ化。
+7. 仕様駆動開発（SDD）によるフロントエンド + バックエンドの実装。
+    - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、仕様駆動開発を実施。
+    - 前回との違いは、**機能追加**であること。ソフトウェアアーキテクチャに、クリーンアーキテクチャを採用しているので、仕様駆動開発が破綻せずに、機能追加を実現できる。
+8. `PyInstaller` によるパッケージ化。
     - TBD
 
 ## フォルダ・ファイル構成
