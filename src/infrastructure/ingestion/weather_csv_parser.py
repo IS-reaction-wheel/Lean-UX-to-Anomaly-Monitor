@@ -87,7 +87,7 @@ class PandasWeatherCsvParser:
             return self._excluded(
                 name=name,
                 cause="気象庁 CSV のヘッダ（先頭 6 行）以降にデータ行が存在しません",
-                fix="横浜地方気象台の日別データ CSV（先頭 6 行ヘッダ形式）か確認してください",
+                fix="気象庁の日別データ CSV（先頭 6 行ヘッダ形式）か確認してください",
             )
 
         expected_cols = list(self._schema.expected_columns)
@@ -113,7 +113,7 @@ class PandasWeatherCsvParser:
                     "必須列（年月日, 平均気温(℃), 日照時間(時間)）が見つかりません"
                     f"（列数: {df.shape[1]}）"
                 ),
-                fix="横浜地方気象台の日別データ CSV（先頭 6 行ヘッダ形式）か確認してください",
+                fix="気象庁の日別データ CSV（先頭 6 行ヘッダ形式）か確認してください",
             )
 
         # 列数が 6 以上あれば先頭 6 列を使用、5 列なら先頭 5 列を使用
@@ -130,7 +130,7 @@ class PandasWeatherCsvParser:
             return self._excluded(
                 name=name,
                 cause="有効な年月日データが含まれていません",
-                fix="横浜地方気象台の日別データ CSV か確認してください",
+                fix="気象庁の日別データ CSV か確認してください",
             )
 
         df_valid_dates = df.loc[valid_date_mask].copy()

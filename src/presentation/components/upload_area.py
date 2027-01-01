@@ -251,7 +251,7 @@ def render_upload_area(
                         "text-sm font-bold text-slate-800"
                     )
                     ui.label(
-                        "横浜地方気象台 日別データ data_YYYY.csv（Shift_JIS）を D&D または選択"
+                        "気象庁 日別気象データ data_YYYY.csv（Shift_JIS）を D&D または選択"
                     ).classes("text-xs text-slate-500 mt-1")
                     if state.weather_files:
                         ui.label(f"選択済み: {len(state.weather_files)} ファイル").classes(
@@ -287,7 +287,7 @@ def render_upload_area(
                 ui.label("使い方の案内").classes("font-semibold text-slate-700")
                 ui.label(
                     "1. 左スロットへスマホアプリ出力の発電量 CSV（dataOutput_YYYY.csv）を、"
-                    "右スロットへ気象庁ダウンロードの横浜日別 CSV（data_YYYY.csv）を投入します。"
+                    "右スロットへ気象庁ダウンロードの日別気象 CSV（data_YYYY.csv）を投入します。"
                 )
                 ui.label(
                     "2. 発電量 CSV のみでも「月次経年比較」タブが即座に利用できます。"

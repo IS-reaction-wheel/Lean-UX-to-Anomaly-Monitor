@@ -75,7 +75,7 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
                     "出力します。"
                 )
                 ui.label(
-                    "2. 気象庁サイトから横浜地方気象台の日別気象 CSV（data_YYYY.csv・CP932）を"
+                    "2. 気象庁サイトから最寄り観測所の日別気象 CSV（data_YYYY.csv・CP932）を"
                     "取得します。"
                 )
                 ui.label(
@@ -485,7 +485,7 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
                         )
                         ui.label(
                             "現在「月次経年比較」タブは利用可能です。天候・季節の影響を取り除いた"
-                            "発電効率の異常検知を行うには、横浜地方気象台の日別 CSV を"
+                            "発電効率の異常検知を行うには、気象庁の日別気象 CSV を"
                             "追加してください。"
                         ).classes("text-xs text-slate-600")
                         with ui.row().classes("gap-2 mt-1"):
@@ -527,7 +527,7 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
                 # 判断上の注意書き（CR-10：モック準拠で B2/C と D の間に配置）
                 ui.label(
                     "判断上の注意：異常検知は「確認すべき期間の自動提案」です。"
-                    "積雪・パネル汚れ・近隣の影・横浜地方気象台との局所的な天候差も含み得るため、"
+                    "積雪・パネル汚れ・近隣の影・気象観測所との局所的な天候差も含み得るため、"
                     "修理要否は詳細診断と現地状況を踏まえて判断してください。"
                 ).classes(
                     "w-full text-xs text-slate-600 bg-slate-100/80 border border-slate-200 "
@@ -640,9 +640,6 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
                         tab_mon.on("click", lambda _: switch_view("monthly"))
                         with tab_mon:
                             ui.label("月次経年比較")
-                            ui.label("（既存ベース機能）").classes(
-                                "text-[11px] font-normal text-slate-400"
-                            )
 
                     if state.is_custom_config():
                         ui.label("カスタム設定で再計算済み（⚙詳細設定でリセット可）").classes(
