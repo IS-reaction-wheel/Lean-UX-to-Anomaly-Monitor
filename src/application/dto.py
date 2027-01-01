@@ -30,7 +30,7 @@ class AnalysisConfig:
         phase1_start_year: 季節調整基準期間（Phase I）開始年（既定：2019）。
         phase1_end_year: 季節調整基準期間（Phase I）終了年（既定：2021）。
         alpha_alarm: 確定アラート有意水準（既定：0.005）。
-        alpha_warn: 注意レベル有意水準（既定：0.05）。
+        alpha_warn: 注意レベル有意水準（既定：0.01）。
         ewma_lambda: SS-EWMA 平滑化係数（既定：0.10）。
         cpd_window_weeks: CPD スライディングウィンドウ幅（既定：52 週）。
         top_n_days: 月次日次詳細の補助指標（上位 N 日平均）の日数（既定：5）。
@@ -42,7 +42,7 @@ class AnalysisConfig:
     phase1_start_year: int = 2019
     phase1_end_year: int = 2021
     alpha_alarm: float = 0.005
-    alpha_warn: float = 0.05
+    alpha_warn: float = 0.01
     ewma_lambda: float = 0.10
     cpd_window_weeks: int = 52
     top_n_days: int = 5

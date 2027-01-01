@@ -44,7 +44,7 @@
 | 長期傾向のずれ（SS-EWMA 平均） | Long-Term Trend Shift (SS-EWMA Mean) | `method="ewma"`, `detect_ss_ewma_mean` | 「いつもと違う」。全期間の逐次基準に対し、直近の指数平滑平均（既定 $\lambda = 0.10$）のずれを監視する手法。 |
 | 直近 1 年の水準変化（52 週窓 CPD 平均） | Recent 1-Year Level Shift (Sliding CPD Mean) | `method="cpd"`, `detect_sliding_cpd_mean` | 「少し前と今が違う」。直近 52 週スライディング窓内で前半・後半の 2 水準シフトを監視し、推定変化点 $\hat{\tau}$ を特定する手法。 |
 | 推定変化点（$\hat{\tau}$） | Estimated Change Point | `tau_date` | CPD が発報した際に最も 2 水準差が大きくなる境目として推定された週代表日（`YYYY-MM-DD`）。 |
-| 確定アラート／注意レベル | Alarm / Warning Level | `level` (`"alarm"` / `"warn"`) | 確定アラート＝$\alpha = 0.005$（$\mathrm{ARL}_0 = 200$ 週、イベント発報）、注意レベル＝$\alpha = 0.05$（$\mathrm{ARL}_0 = 20$ 週、控えめ表示・ON/OFF 切替）。 |
+| 確定アラート／注意レベル | Alarm / Warning Level | `level` (`"alarm"` / `"warn"`) | 確定アラート＝$\alpha = 0.005$（$\mathrm{ARL}_0 = 200$ 週、イベント発報）、注意レベル＝既定 $\alpha = 0.01$（$\mathrm{ARL}_0 = 100$ 週、詳細設定で `0.01/0.03/0.05` 選択可、控えめ表示・ON/OFF 切替）。 |
 | 効率低下／上振れ | Lower / Upper Direction | `direction` (`"lower"` / `"upper"`) | 下側（効率低下＝故障・劣化リスク、主警告）／上側（上振れ・回復＝参考情報、初期 OFF）。 |
 | 異常イベント（検知区間） | Anomaly Event | `AnomalyEvent` | 同一方向・発報ギャップ 2 週以内を集約し、CPD はさらに $\hat{\tau}$ 差 2 週以内を統合した評価単位。 |
 | 健全性ステータス | Health State | `health_state` (`"active_anomaly"` / `"past_anomaly"` / `"normal"`) | 直近 4 週基準の 3 段階状態（直近異常中／現在は正常・過去異常あり／正常）。 |

@@ -122,7 +122,7 @@ class SpcParams:
 
     Attributes:
         alpha_alarm: 確定アラートの有意水準（既定 0.005、ARL0 = 200 週）。
-        alpha_warn: 注意レベルの有意水準（既定 0.05、ARL0 = 20 週）。
+        alpha_warn: 注意レベルの有意水準（既定 0.01、ARL0 = 100 週）。
         ewma_lambda: SS-EWMA 平滑化係数（既定 0.10）。
         cpd_window_weeks: CPD スライディングウィンドウ幅（既定 52 週）。
         t2_start_i: 逐次 T² 監視開始時点（既定 10）。
@@ -132,7 +132,7 @@ class SpcParams:
     """
 
     alpha_alarm: float = 0.005
-    alpha_warn: float = 0.05
+    alpha_warn: float = 0.01
     ewma_lambda: float = 0.10
     cpd_window_weeks: int = 52
     t2_start_i: int = 10

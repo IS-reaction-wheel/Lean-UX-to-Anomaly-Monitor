@@ -334,3 +334,15 @@ def test_norm_ppf_rejects_out_of_range_probability(p_invalid: float) -> None:
     """norm_ppf は (0, 1) 外の確率値で ValueError を送出する."""
     with pytest.raises(ValueError):
         norm_ppf(p_invalid)
+
+
+def test_warn_alpha_001_and_003_calibrated_limits_are_monotonic() -> None:
+    """注意レベル既定値が 0.01 であり、α=0.005/0.01/0.03/0.05 の限界値が単調減少する."""
+    assert SpcParams().alpha_warn == 0.01
+    ewma_limits = [get_ewma_limit(0.10, a) for a in (0.005, 0.01, 0.03, 0.05)]
+    assert ewma_limits == sorted(ewma_limits, reverse=True)
+    assert len(set(ewma_limits)) == 4
+
+    cpd_at_52 = [get_cpd_limits(52, a)[52] for a in (0.005, 0.01, 0.03, 0.05)]
+    assert cpd_at_52 == sorted(cpd_at_52, reverse=True)
+    assert len(set(cpd_at_52)) == 4

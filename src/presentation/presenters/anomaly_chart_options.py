@@ -222,6 +222,9 @@ def build_timeline_options(
         for w_date in ev.week_dates:
             if w_date not in date_to_idx:
                 continue
+            has_selection = selected_event_id is not None
+            base_opacity = 1.0 if ev.level == "alarm" else 0.72
+            marker_opacity = 1.0 if is_selected else (0.55 if has_selection else base_opacity)
             band_points.append(
                 {
                     "value": [w_date, track_y],
@@ -231,12 +234,11 @@ def build_timeline_options(
                         f" ({ev.start_date}〜{ev.end_date})"
                     ),
                     "symbol": "triangle" if ev.method == "t2" else "roundRect",
-                    "symbolSize": [11, 11] if is_selected else [8, 9],
+                    "symbolSize": [9, 13] if is_selected else [7, 8],
                     "itemStyle": {
                         "color": color,
-                        "borderColor": "#111827" if is_selected else color,
-                        "borderWidth": 2 if is_selected else 0,
-                        "opacity": 1.0 if ev.level == "alarm" else 0.72,
+                        "borderWidth": 0,
+                        "opacity": marker_opacity,
                     },
                 }
             )

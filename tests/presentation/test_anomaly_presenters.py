@@ -231,3 +231,30 @@ def test_build_timeline_and_drilldown_options_distinguish_cpd_vs_ewma() -> None:
     assert len(mark_area_data) == 1
     assert mark_area_data[0][0]["xAxis"] < mark_area_data[0][1]["xAxis"]
     assert "37, 99, 235" in mark_area_data[0][0]["itemStyle"]["color"]
+
+
+def test_timeline_selected_event_marker_preserves_color_without_black_border() -> None:
+    """全体タイムライン下段の選択イベントマーカーに黒枠が付かず元の意味色が保たれる."""
+    weekly = _make_weekly_points(80)
+    ev = AnomalyEvent(
+        event_id="EV-SEL",
+        method="ewma",
+        direction="lower",
+        level="alarm",
+        start_date=weekly[40].week_mid_date,
+        end_date=weekly[45].week_mid_date,
+        span_weeks=6,
+        tau_date=None,
+        pre_level_sa=None,
+        post_level_sa=None,
+        diff_pt=-5.0,
+        diff_kwh=-40.0,
+        week_dates=[weekly[i].week_mid_date for i in range(40, 46)],
+    )
+    opt = build_timeline_options(weekly, [ev], selected_event_id="EV-SEL")
+    band_points = opt["series"][2]["data"]
+    assert len(band_points) == 6
+    for pt in band_points:
+        assert pt["itemStyle"]["color"] == "#DC2626"
+        assert pt["itemStyle"]["borderWidth"] == 0
+        assert "borderColor" not in pt["itemStyle"]

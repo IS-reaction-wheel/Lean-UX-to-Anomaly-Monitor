@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import inspect
+from collections.abc import Awaitable, Callable
 
 from nicegui import ui
 
@@ -13,8 +14,8 @@ from src.presentation.state import DashboardState
 def render_settings_dialog(
     state: DashboardState,
     *,
-    on_apply: Callable[[AnalysisConfig], None],
-    on_reset: Callable[[], None],
+    on_apply: Callable[[AnalysisConfig], Awaitable[None] | None],
+    on_reset: Callable[[], Awaitable[None] | None],
     on_close: Callable[[], None],
 ) -> ui.dialog:
     """詳細設定パネル（裏画面モーダル／ドロワー）を生成して返す.
@@ -110,9 +111,9 @@ def render_settings_dialog(
                 ).classes("w-full")
                 alpha_warn_in = ui.select(
                     options={
-                        0.05: "0.05（既定：ARL0=20週）",
-                        0.02: "0.02（やや厳格：ARL0=50週）",
-                        0.10: "0.10（敏感：ARL0=10週）",
+                        0.01: "0.01（既定：ARL0=100週）",
+                        0.03: "0.03（やや敏感：ARL0=33週）",
+                        0.05: "0.05（敏感：ARL0=20週）",
                     },
                     value=cfg.alpha_warn,
                     label="注意レベル有意水準 α",
@@ -135,17 +136,23 @@ def render_settings_dialog(
                     label="水準変化（CPD）監視窓幅",
                 ).classes("w-full")
                 ui.label(
-                    "※ 既定値（52週・α=0.005/0.05）では SMC 事前較正済みテーブルを使用して"
-                    "高速・決定的に計算します。"
+                    "※ 既定値（52週・α=0.005/0.01）および 26/104 週プリセットでは"
+                    " SMC 事前較正済みテーブルを使用して高速・決定的に計算します。"
                 ).classes("text-[11px] text-slate-500")
 
         # フッターボタン
         with ui.row().classes("w-full items-center justify-between pt-3 border-t border-slate-200"):
-            ui.button("既定値に戻す", on_click=on_reset).props(
+
+            async def _handle_reset() -> None:
+                res = on_reset()
+                if inspect.isawaitable(res):
+                    await res
+
+            ui.button("既定値に戻す", on_click=_handle_reset).props(
                 "flat dense size=sm color=grey-7 no-caps"
             )
 
-            def _submit() -> None:
+            async def _submit() -> None:
                 start_yr = int(p1_start_in.value or 2019)
                 end_yr = int(p1_end_in.value or 2021)
                 if start_yr > end_yr:
@@ -157,12 +164,14 @@ def render_settings_dialog(
                     phase1_start_year=start_yr,
                     phase1_end_year=end_yr,
                     alpha_alarm=float(alpha_alarm_in.value or 0.005),
-                    alpha_warn=float(alpha_warn_in.value or 0.05),
+                    alpha_warn=float(alpha_warn_in.value or 0.01),
                     ewma_lambda=float(lambda_in.value or 0.10),
                     cpd_window_weeks=int(cpd_win_in.value or 52),
                     top_n_days=cfg.top_n_days,
                 )
-                on_apply(new_cfg)
+                res = on_apply(new_cfg)
+                if inspect.isawaitable(res):
+                    await res
 
             ui.button("適用して再計算", on_click=_submit).props(
                 "unelevated dense size=sm color=blue-8 no-caps"

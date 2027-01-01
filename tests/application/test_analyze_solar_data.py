@@ -253,3 +253,54 @@ def test_use_case_full_anomaly_pipeline_and_partial_weather_file() -> None:
     assert result.anomaly.status == "ok"
     assert len(result.anomaly.weekly) >= 100
     assert result.anomaly.config == cfg
+
+
+def test_use_case_cpd_window_weeks_change_reflects_in_result() -> None:
+    """監視窓幅 cpd_window_weeks を変更して再計算すると結果の設定へ反映される."""
+    parser = _StubParser(
+        {
+            "2019.csv": ParsedFileData(
+                validation=FileValidationResult(name="2019.csv", status="ok"),
+                records=make_year_records(2019, hourly_kwh=0.6),
+            ),
+            "2020.csv": ParsedFileData(
+                validation=FileValidationResult(name="2020.csv", status="ok"),
+                records=make_year_records(2020, hourly_kwh=0.5),
+            ),
+        }
+    )
+    w_parser = _StubWeatherParser(
+        {
+            "w2019.csv": ParsedWeatherFileData(
+                validation=FileValidationResult(name="w2019.csv", status="ok"),
+                records=_make_year_weather(2019),
+            ),
+            "w2020.csv": ParsedWeatherFileData(
+                validation=FileValidationResult(name="w2020.csv", status="ok"),
+                records=_make_year_weather(2020),
+            ),
+        }
+    )
+    use_case = AnalyzeSolarDataUseCase(
+        parser=parser,
+        merger=_StubMerger(),
+        weather_parser=w_parser,
+        weather_merger=_StubWeatherMerger(),
+    )
+    cfg_26 = AnalysisConfig(phase1_start_year=2019, phase1_end_year=2020, cpd_window_weeks=26)
+    cfg_104 = AnalysisConfig(phase1_start_year=2019, phase1_end_year=2020, cpd_window_weeks=104)
+    p_files = [
+        RawFileInput(name="2019.csv", content=b"ok"),
+        RawFileInput(name="2020.csv", content=b"ok"),
+    ]
+    w_files = [
+        RawFileInput(name="w2019.csv", content=b"ok"),
+        RawFileInput(name="w2020.csv", content=b"ok"),
+    ]
+    res_26 = use_case.execute(p_files, weather_files=w_files, config=cfg_26)
+    res_104 = use_case.execute(p_files, weather_files=w_files, config=cfg_104)
+
+    assert res_26.anomaly is not None and res_104.anomaly is not None
+    assert res_26.anomaly.config.cpd_window_weeks == 26
+    assert res_104.anomaly.config.cpd_window_weeks == 104
+    assert AnalysisConfig().alpha_warn == 0.01

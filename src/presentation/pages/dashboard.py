@@ -217,32 +217,28 @@ def register_dashboard_page(use_case: AnalyzeSolarDataUseCase) -> None:
             if old is not None:
                 old.close()
 
-            def _apply(new_cfg: AnalysisConfig) -> None:
+            async def _apply(new_cfg: AnalysisConfig) -> None:
                 dlg.close()
                 state.settings_open = False
-                ui.timer(
-                    0.01,
-                    lambda: _execute_analysis(
+                if state.power_files:
+                    await _execute_analysis(
                         list(state.power_files),
                         list(state.weather_files),
                         new_cfg,
-                    ),
-                    once=True,
-                )
+                    )
+                else:
+                    state.config = new_cfg
+                    upload_section.refresh()
 
-            def _reset() -> None:
+            async def _reset() -> None:
                 dlg.close()
                 state.settings_open = False
                 default_cfg = AnalysisConfig()
                 if state.power_files:
-                    ui.timer(
-                        0.01,
-                        lambda: _execute_analysis(
-                            list(state.power_files),
-                            list(state.weather_files),
-                            default_cfg,
-                        ),
-                        once=True,
+                    await _execute_analysis(
+                        list(state.power_files),
+                        list(state.weather_files),
+                        default_cfg,
                     )
                 else:
                     state.config = default_cfg
