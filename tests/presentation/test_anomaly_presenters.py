@@ -4,7 +4,12 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from src.application.dto import AnomalyEvent, WeeklyEfficiencyPoint
+from src.application.dto import (
+    AnalysisConfig,
+    AnomalyEvent,
+    AppliedThresholds,
+    WeeklyEfficiencyPoint,
+)
 from src.presentation.presenters.anomaly_chart_options import (
     build_drilldown_options,
     build_timeline_options,
@@ -258,3 +263,49 @@ def test_timeline_selected_event_marker_preserves_color_without_black_border() -
         assert pt["itemStyle"]["color"] == "#DC2626"
         assert pt["itemStyle"]["borderWidth"] == 0
         assert "borderColor" not in pt["itemStyle"]
+
+
+def test_timeline_aligns_grids_splits_disjoint_shading_and_highlights_lower_band() -> None:
+    """上下 grid の左右余白が一致し、離れた発報週が個別シェード＆下段選択枠になる."""
+    weekly = _make_weekly_points(80)
+    # 20 週離れた 2 期間が統合された CPD イベントを模擬
+    ev_split = AnomalyEvent(
+        event_id="EV-SPLIT",
+        method="cpd",
+        direction="upper",
+        level="alarm",
+        start_date=weekly[20].week_mid_date,
+        end_date=weekly[45].week_mid_date,
+        span_weeks=26,
+        tau_date=weekly[15].week_mid_date,
+        pre_level_sa=0.85,
+        post_level_sa=0.92,
+        diff_pt=7.0,
+        diff_kwh=50.0,
+        week_dates=[
+            weekly[20].week_mid_date,
+            weekly[21].week_mid_date,
+            weekly[44].week_mid_date,
+            weekly[45].week_mid_date,
+        ],
+    )
+    opt = build_timeline_options(weekly, [ev_split], show_upper=True, selected_event_id="EV-SPLIT")
+    # 上下 grid の left / right が完全一致
+    assert opt["grid"][0]["left"] == opt["grid"][1]["left"]
+    assert opt["grid"][0]["right"] == opt["grid"][1]["right"]
+    # 上段 markArea・下段 markArea とも離れた 2 サブ区間に分割される（中間をベタ塗りしない）
+    upper_areas = opt["series"][1]["markArea"]["data"]
+    lower_areas = opt["series"][2]["markArea"]["data"]
+    assert len(upper_areas) == 2
+    assert len(lower_areas) == 2
+    assert lower_areas[0][0]["itemStyle"]["borderColor"] == "#2563EB"
+
+    # 適用しきい値が統計的根拠文言に含まれること
+    th = AppliedThresholds(
+        ewma_alarm_limit=0.5608,
+        ewma_warn_limit=0.4926,
+        cpd_alarm_limit_at_window=3.42,
+        cpd_warn_limit_at_window=3.125,
+    )
+    _, tech = build_event_causal_memo(ev_split, AnalysisConfig(), th)
+    assert "3.420" in tech

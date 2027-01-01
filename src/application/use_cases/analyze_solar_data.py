@@ -10,6 +10,7 @@ from src.application.dto import (
     AnnualSummary,
     AnomalyAnalysisResult,
     AnomalyEvent,
+    AppliedThresholds,
     AuxMetricPoint,
     ContinuousPoint,
     DailyMonthDetail,
@@ -50,6 +51,7 @@ from src.domain.services.seasonal_adjuster import (
     fit_harmonic_seasonal_model,
 )
 from src.domain.services.spc_detector import run_spc_detection
+from src.domain.services.stat_distributions import get_cpd_limits, get_ewma_limit
 from src.domain.services.weather_normalizer import build_weekly_efficiency_series
 
 
@@ -287,6 +289,23 @@ class AnalyzeSolarDataUseCase:
                 "未満のため、異常判定は算出対象外です。"
             )
 
+        cpd_alarm_tbl = get_cpd_limits(
+            spc_params.cpd_window_weeks,
+            spc_params.alpha_alarm,
+            m0=spc_params.cpd_m0,
+        )
+        cpd_warn_tbl = get_cpd_limits(
+            spc_params.cpd_window_weeks,
+            spc_params.alpha_warn,
+            m0=spc_params.cpd_m0,
+        )
+        applied_thresholds = AppliedThresholds(
+            ewma_alarm_limit=get_ewma_limit(spc_params.ewma_lambda, spc_params.alpha_alarm),
+            ewma_warn_limit=get_ewma_limit(spc_params.ewma_lambda, spc_params.alpha_warn),
+            cpd_alarm_limit_at_window=cpd_alarm_tbl[max(cpd_alarm_tbl)],
+            cpd_warn_limit_at_window=cpd_warn_tbl[max(cpd_warn_tbl)],
+        )
+
         return AnomalyAnalysisResult(
             status="insufficient_data" if result_status == "insufficient_data" else "ok",
             status_message=status_msg,
@@ -298,6 +317,7 @@ class AnalyzeSolarDataUseCase:
             joined_days=len(norm.joined_daily),
             excluded_power_incomplete_days=norm.excluded_power_incomplete_days,
             excluded_weather_missing_days=excluded_weather_missing_days,
+            thresholds=applied_thresholds,
         )
 
     def execute(

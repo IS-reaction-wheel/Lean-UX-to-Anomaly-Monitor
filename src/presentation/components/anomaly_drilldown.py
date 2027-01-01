@@ -80,7 +80,7 @@ def render_anomaly_drilldown(
         if event.span_weeks == 1
         else f"{event.start_date} 〜 {event.end_date} の詳細診断"
     )
-    plain_memo, tech_memo = build_event_causal_memo(event, anomaly.config)
+    plain_memo, tech_memo = build_event_causal_memo(event, anomaly.config, anomaly.thresholds)
     actual_sum, exp_sum, base_avg, actual_avg = _compute_event_totals(anomaly, event)
 
     # 同期間に合流している他手法イベントを抽出

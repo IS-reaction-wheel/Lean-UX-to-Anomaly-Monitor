@@ -303,4 +303,9 @@ def test_use_case_cpd_window_weeks_change_reflects_in_result() -> None:
     assert res_26.anomaly is not None and res_104.anomaly is not None
     assert res_26.anomaly.config.cpd_window_weeks == 26
     assert res_104.anomaly.config.cpd_window_weeks == 104
+    assert res_26.anomaly.thresholds is not None
+    assert res_104.anomaly.thresholds is not None
+    assert res_26.anomaly.thresholds.cpd_alarm_limit_at_window != (
+        res_104.anomaly.thresholds.cpd_alarm_limit_at_window
+    )
     assert AnalysisConfig().alpha_warn == 0.01

@@ -338,6 +338,23 @@ class AnomalyEvent:
 
 
 @dataclass(frozen=True)
+class AppliedThresholds:
+    """現在の設定で実際に適用された SPC 限界値（段階開示用）.
+
+    Attributes:
+        ewma_alarm_limit: SS-EWMA 確定アラート静的限界値（正値）。
+        ewma_warn_limit: SS-EWMA 注意レベル静的限界値（正値）。
+        cpd_alarm_limit_at_window: CPD 確定アラート動的限界値（窓端 n=W での値）。
+        cpd_warn_limit_at_window: CPD 注意レベル動的限界値（窓端 n=W での値）。
+    """
+
+    ewma_alarm_limit: float
+    ewma_warn_limit: float
+    cpd_alarm_limit_at_window: float
+    cpd_warn_limit_at_window: float
+
+
+@dataclass(frozen=True)
 class AnomalyAnalysisResult:
     """異常検知パイプライン（物理モデル・季節調整・SPC）の出力契約.
 
@@ -364,6 +381,7 @@ class AnomalyAnalysisResult:
     joined_days: int
     excluded_power_incomplete_days: int
     excluded_weather_missing_days: int
+    thresholds: AppliedThresholds | None = None
 
 
 @dataclass(frozen=True)

@@ -75,18 +75,47 @@ def _build_mark_area_span(
     start_idx: int,
     end_idx: int,
     color_rgba: str,
+    *,
+    border_color: str | None = None,
+    border_width: float = 0.0,
 ) -> list[dict[str, Any]]:
     """カテゴリ軸上で単週（start == end）でも幅が消えない markArea 範囲を生成する."""
-    # カテゴリ軸でも数値インデックス指定 (idx ± 0.45) を使うことで 1 週イベントも網掛け表示される
+    item_style: dict[str, Any] = {"color": color_rgba}
+    if border_color is not None and border_width > 0.0:
+        item_style["borderColor"] = border_color
+        item_style["borderWidth"] = border_width
     return [
         {
             "xAxis": max(0.0, start_idx - 0.45),
-            "itemStyle": {"color": color_rgba},
+            "itemStyle": item_style,
         },
         {
             "xAxis": end_idx + 0.45,
         },
     ]
+
+
+def _split_contiguous_index_spans(
+    indices: Sequence[int],
+    *,
+    max_gap: int = 2,
+) -> list[tuple[int, int]]:
+    """昇順インデックス列をギャップ max_gap 以内の連続サブ区間リストへ分割する."""
+    if not indices:
+        return []
+    ordered = sorted(set(indices))
+    spans: list[tuple[int, int]] = []
+    cur_start = ordered[0]
+    cur_end = ordered[0]
+    for idx in ordered[1:]:
+        if idx - cur_end <= max_gap + 1:
+            cur_end = idx
+        else:
+            spans.append((cur_start, cur_end))
+            cur_start = idx
+            cur_end = idx
+    spans.append((cur_start, cur_end))
+    return spans
 
 
 def slice_drilldown_window(
@@ -203,28 +232,43 @@ def build_timeline_options(
 
     band_points: list[dict[str, Any]] = []
     mark_areas: list[list[dict[str, Any]]] = []
+    band_mark_areas: list[list[dict[str, Any]]] = []
+    has_selection = selected_event_id is not None
 
     for ev in visible_events:
         color = _event_color(ev)
         is_selected = ev.event_id == selected_event_id
         track_y = method_to_track[ev.method]
-        s_idx = date_to_idx.get(ev.start_date)
-        e_idx = date_to_idx.get(ev.end_date)
-        if s_idx is not None and e_idx is not None:
+
+        ev_indices = [date_to_idx[d] for d in ev.week_dates if d in date_to_idx]
+        sub_spans = _split_contiguous_index_spans(ev_indices, max_gap=2)
+        for s_idx, e_idx in sub_spans:
             if is_selected:
                 mark_areas.append(
-                    _build_mark_area_span(s_idx, e_idx, _event_area_rgba(ev, alpha=0.22))
+                    _build_mark_area_span(s_idx, e_idx, _event_area_rgba(ev, alpha=0.26))
+                )
+                band_mark_areas.append(
+                    _build_mark_area_span(
+                        s_idx,
+                        e_idx,
+                        _event_area_rgba(ev, alpha=0.14),
+                        border_color=color,
+                        border_width=1.5,
+                    )
                 )
             elif ev.level == "alarm":
+                unselected_alpha = 0.04 if has_selection else 0.09
                 mark_areas.append(
-                    _build_mark_area_span(s_idx, e_idx, _event_area_rgba(ev, alpha=0.08))
+                    _build_mark_area_span(
+                        s_idx, e_idx, _event_area_rgba(ev, alpha=unselected_alpha)
+                    )
                 )
+
+        base_opacity = 1.0 if ev.level == "alarm" else 0.72
+        marker_opacity = 1.0 if is_selected else (0.50 if has_selection else base_opacity)
         for w_date in ev.week_dates:
             if w_date not in date_to_idx:
                 continue
-            has_selection = selected_event_id is not None
-            base_opacity = 1.0 if ev.level == "alarm" else 0.72
-            marker_opacity = 1.0 if is_selected else (0.55 if has_selection else base_opacity)
             band_points.append(
                 {
                     "value": [w_date, track_y],
@@ -260,8 +304,8 @@ def build_timeline_options(
             "data": [eff_name, base_name],
         },
         "grid": [
-            {"left": 56, "right": 18, "top": 28, "height": "58%"},
-            {"left": 118, "right": 18, "top": "73%", "height": "21%"},
+            {"left": 112, "right": 18, "top": 28, "height": "58%"},
+            {"left": 112, "right": 18, "top": "73%", "height": "21%"},
         ],
         "xAxis": [
             {
@@ -333,6 +377,13 @@ def build_timeline_options(
                 "xAxisIndex": 1,
                 "yAxisIndex": 1,
                 "data": band_points,
+                "markArea": {
+                    "silent": True,
+                    "label": {"show": False},
+                    "data": band_mark_areas,
+                }
+                if band_mark_areas
+                else {},
                 "z": 4,
             },
         ],

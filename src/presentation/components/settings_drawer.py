@@ -139,6 +139,28 @@ def render_settings_dialog(
                     "※ 既定値（52週・α=0.005/0.01）および 26/104 週プリセットでは"
                     " SMC 事前較正済みテーブルを使用して高速・決定的に計算します。"
                 ).classes("text-[11px] text-slate-500")
+                if (
+                    state.result is not None
+                    and state.result.anomaly is not None
+                    and state.result.anomaly.thresholds is not None
+                ):
+                    th = state.result.anomaly.thresholds
+                    with ui.column().classes(
+                        "w-full bg-slate-50 border border-slate-200 rounded p-2 gap-0.5 "
+                        "text-[11px] text-slate-600 num"
+                    ):
+                        ui.label("現在の適用しきい値（参考）").classes(
+                            "font-semibold text-slate-700"
+                        )
+                        ui.label(
+                            f"・SS-EWMA: 確定 ±{th.ewma_alarm_limit:.4f} / "
+                            f"注意 ±{th.ewma_warn_limit:.4f}"
+                        )
+                        ui.label(
+                            f"・CPD (h_{cfg.cpd_window_weeks}): "
+                            f"確定 {th.cpd_alarm_limit_at_window:.3f} / "
+                            f"注意 {th.cpd_warn_limit_at_window:.3f}"
+                        )
 
         # フッターボタン
         with ui.row().classes("w-full items-center justify-between pt-3 border-t border-slate-200"):

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from src.application.dto import AnalysisConfig, AnomalyEvent
+from src.application.dto import AnalysisConfig, AnomalyEvent, AppliedThresholds
 
 MethodKey = Literal["t2", "ewma", "cpd"]
 HealthState = Literal["active_anomaly", "past_anomaly", "normal"]
@@ -122,6 +122,7 @@ def format_diff_kwh(value: float | None) -> str:
 def build_event_causal_memo(
     event: AnomalyEvent,
     config: AnalysisConfig | None = None,
+    thresholds: AppliedThresholds | None = None,
 ) -> tuple[str, str]:
     """イベント詳細診断に表示する `(日常語の因果メモ, 段階開示の統計的根拠)` を生成する.
 
@@ -159,9 +160,15 @@ def build_event_causal_memo(
             f"{'下側へずれています' if event.direction == 'lower' else '上側へずれています'}。"
             "パネル汚れ・経年劣化・パワコン出力低下など持続的な変化がないか確認してください。"
         )
+        lim_txt = ""
+        if thresholds is not None:
+            lim_val = (
+                thresholds.ewma_warn_limit if event.level == "warn" else thresholds.ewma_alarm_limit
+            )
+            lim_txt = f"（適用限界値: ±{lim_val:.4f}）"
         tech = (
             f"手法：{method_tech_name('ewma', cfg)}｜判定：{dir_txt}・{alpha_txt} の"
-            f"較正済み静的限界値を超過。同一方向・ギャップ 2 週以内を 1 区間として集約"
+            f"較正済み静的限界値{lim_txt}を超過。同一方向・ギャップ 2 週以内を 1 区間として集約"
             f"（継続 {event.span_weeks} 週、発報 {len(event.week_dates)} 週）。"
         )
         return plain, tech
@@ -172,9 +179,17 @@ def build_event_causal_memo(
         f"{'一段下がっています' if event.direction == 'lower' else '一段上がっています'}。"
         "境目の前後で周囲の影・設備トラブル・清掃や修理などの出来事がなかったか確認してください。"
     )
+    cpd_lim_txt = ""
+    if thresholds is not None:
+        cpd_val = (
+            thresholds.cpd_warn_limit_at_window
+            if event.level == "warn"
+            else thresholds.cpd_alarm_limit_at_window
+        )
+        cpd_lim_txt = f"（窓端 h_{cfg.cpd_window_weeks} = {cpd_val:.3f}）"
     tech = (
         f"手法：{method_tech_name('cpd', cfg)}｜判定：{dir_txt}・{alpha_txt} の"
-        f"動的限界値 h_n（SMC 較正済み）を超過。推定変化点 τ̂ = {tau_label}。"
+        f"動的限界値{cpd_lim_txt}を超過。推定変化点 τ̂ = {tau_label}。"
         "同一方向かつ τ̂ 差 2 週以内のイベントを統合済み。"
     )
     return plain, tech
