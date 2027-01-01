@@ -35,7 +35,16 @@
     - 検討の結果、調和回帰（次数2）での乗法季節調整を採用する。
         > [指示プロンプト](prompts_SDD/create_seasonal_adjustment_validation.md), [`notebook`](notebook/seasonal_adjustment_validation.ipynb), [レポート](notebook/seasonal-adjustment-validation-report.md)。
 3. `notebook` による異常検知アルゴリズムの動作確認。
-    - TBD。
+    - $T^2$ 統計量（$T^2$）, Self-Starting EWMA（SS-EWMA）, Change-Point Detection（CPD）を試行。
+    - 逐次平均、逐次分散値を基準に、異常の有無をオンライン検知する。
+    - 確認の結果、いずれも異常検知アルゴリズムとして採用する。それぞれ役割が異なる。
+        > [指示プロンプト-1](prompts_SDD/create_spc_validation.md), [指示プロンプト-2](prompts_SDD/mod_spc_validation.md), [`notebook`](notebook/spc_anomaly_detection_validation.ipynb), [レポート](notebook/spc-anomaly-detection-validation-report.md)。
+        - **$T^2$：今この 1 点だけ変**
+          > 全期間を通した基準（逐次平均値など）に対して、今が外れ値かどうかを判定する。
+        - **SS-EWMA：いつもと違う**
+          > 全期間を通した基準（逐次平均値など）に対して、直近の所定期間（平滑化係数 $\lambda$ で調整）の傾向がずれているかを判定する。
+        - **CPD：少し前と今が違う**
+          > 設定したスライディング窓の区間内で、データがシフトしているか ≒ 前半と後半の 2 水準（2水準の平均値）に分けられるかを判定する。
 4. VS Code 内での Lean UX キャンバスの作成。
     - TBD。
 5. UI の要件定義と情報設計。
