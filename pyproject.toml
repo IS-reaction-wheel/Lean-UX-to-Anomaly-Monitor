@@ -12,6 +12,7 @@ dependencies = [
 [dependency-groups]
 dev = [
     "jupyter>=1.1.1",
+    "lizard>=1.26.3",
     "matplotlib>=3.11.2",
     "matplotlib-fontja>=1.1.0",
     "mypy>=2.5.0",
@@ -19,6 +20,7 @@ dev = [
     "plotly>=7.3.0",
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
+    "radon>=6.0.1",
     "ruff>=0.17.8",
     "scipy>=1.18.1",
     "seaborn>=0.13.2",

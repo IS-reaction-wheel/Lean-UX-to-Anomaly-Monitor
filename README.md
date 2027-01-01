@@ -10,7 +10,7 @@
 [![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)
 
 ## 開発の進め方
-- ｃする機能追加として、異常検知を実装する。
+- [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)に対する機能追加として、異常検知を実装する。
     > 仕様駆動開発のドキュメント一式（永続的ドキュメント、ステアリングファイル, UX など設計書、バックエンド確認用 `notebook` など）、`src`/`test` コードを引き継いで実装を行う。
 
 ## 目標と実行結果
@@ -58,7 +58,7 @@
     - 前回との違いは、**機能追加**であること。ソフトウェアアーキテクチャに、クリーンアーキテクチャを採用しているので、仕様駆動開発が破綻せずに、機能追加を実現できる。
     - なお、機能追加後、UI のデバッグのための修正を繰り返しているが、とくに破綻せず修正を終えられている。
 8. `PyInstaller` によるパッケージ化。
-    - TBD
+    - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、完成済みの太陽光発電 異常モニターを、Python 環境の操作なしにダブルクリックで起動できる Windows 向け実行ファイル（`.exe`）としてパッケージング。
 
 ## フォルダ・ファイル構成
 |フォルダ・ファイル|説明|備考|
@@ -66,7 +66,7 @@
 |app/|アプリを起動するスクリプト|-|
 |data/|太陽光発電データ（csv）|GitHubには未アップロード|
 |docs/|永続的ドキュメント（仕様書）|-|
-|dummy_data/|動作確認用のダミー太陽光発電データ（csv）|2022〜2025年のサンプル4ファイル|
+|dummy_data/|動作確認用のダミーデータ（発電量・気象 csv）|2019〜2025年のサンプル各7ファイル（擬似異常シナリオ入り）|
 |notebook/|各実装要素の確認、兼、仕様駆動開発の仕様書|-|
 |prompts_SDD/|UX/UI 検討・仕様駆動開発のドキュメント作成指示プロンプト|-|
 |src/|主要な実装コード（Clean Architecture）|-|
@@ -74,12 +74,12 @@
 |ux/|Lean UX, 要件定義, 情報設計, デザインモック|-|
 |README.md|本リポジトリの概要|-|
 
-> `dummy_data/` には、アプリの動作をお試し頂くためのサンプルデータを置いています。本アプリでは `発電量(kwh)` のみを使用するため、`消費量(kwh)`・`売電量(kwh)`・`買電量(kwh)` は一律 `0.00` としています。
+> `dummy_data/` には、アプリの動作をお試し頂くための 2019〜2025 年の合成サンプルデータ（`power_generation/`：発電量 CSV 7 ファイル、`weather_yokohama/`：気象 CSV 7 ファイル）を置いています。既定の基準期間（Phase I: 2019〜2021 年）および Phase II（2022〜2025 年）の擬似異常シナリオ（$T^2$・SS-EWMA・CPD の各検知パターン）を含んでおり、設定変更なしで異常モニタリングと月次経年比較の両方を体験できます。なお、発電量 CSV では `発電量(kwh)` のみを使用するため、`消費量(kwh)`・`売電量(kwh)`・`買電量(kwh)` は一律 `0.00` としています。
 
 ## 環境
 - 開発環境：Windows / Python / VS Code / Antigravity
 
-## アプリの起動・Windows 実行ファイル（`.exe`）ビルド手順：TBD
+## アプリの起動・Windows 実行ファイル（`.exe`）ビルド手順
 
 ### 開発環境での起動
 ```powershell
@@ -88,7 +88,7 @@ uv run python app/main.py
 空きポート（既定開始ポート `8080`）を自動取得し、ローカル URL と終了方法をコンソールへ表示したうえで既定ブラウザ（Microsoft Edge）を自動起動します。
 
 ### Windows 実行ファイル（`.exe`）のビルド
-`.venv` 内の `dev` 依存（`jupyter`, `matplotlib`, `plotly`, `seaborn`, `pytest`, `mypy` 等）を巻き込まないよう、`uv run --isolated --no-dev --with pyinstaller` を使用して `--onedir` 形式でビルドします。
+`.venv` 内の `dev` 依存（`jupyter`, `matplotlib`, `plotly`, `seaborn`, `scipy`, `statsmodels`, `pytest`, `mypy` 等）を巻き込まないよう、`uv run --isolated --no-dev --with pyinstaller` を使用して `--onedir` 形式でビルドします。
 
 ```powershell
 uv run --isolated --no-dev --with pyinstaller pyinstaller `
@@ -96,14 +96,14 @@ uv run --isolated --no-dev --with pyinstaller pyinstaller `
   --clean `
   --onedir `
   --console `
-  --name SolarPowerChecker `
+  --name SolarAnomalyMonitor `
   --paths . `
   --collect-all nicegui `
   app/main.py
 ```
 
-- **出力先**：`dist/SolarPowerChecker/SolarPowerChecker.exe`（フォルダ一式）
-- **起動方法**：`SolarPowerChecker.exe` をダブルクリックするとコンソールウィンドウが開き、既定ブラウザが自動起動します。
+- **出力先**：`dist/SolarAnomalyMonitor/SolarAnomalyMonitor.exe`（フォルダ一式）
+- **起動方法**：`SolarAnomalyMonitor.exe` をダブルクリックするとコンソールウィンドウが開き、既定ブラウザが自動起動します。
 - **終了方法**：開いたコンソールウィンドウを閉じるか、コンソール上で `Ctrl+C` を押してください。
 
 ## 技術ブログ（Zenn）

@@ -97,7 +97,7 @@ flowchart TB
   - 型チェック：`uv run mypy src tests app`
   - テスト：`uv run pytest`（カバレッジ計測時は `--cov=src` を付与）
 - **Windows 実行ファイル（`.exe`）ビルドコマンド**：
-  - `uv run --isolated --no-dev --with pyinstaller pyinstaller --noconfirm --clean --onedir --console --name SolarPowerChecker --paths . --collect-all nicegui app/main.py`
+  - `uv run --isolated --no-dev --with pyinstaller pyinstaller --noconfirm --clean --onedir --console --name SolarAnomalyMonitor --paths . --collect-all nicegui app/main.py`
 
 ---
 
