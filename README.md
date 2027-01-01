@@ -5,7 +5,7 @@
 - 発電量の経年劣化の定量化を行うには、天候の影響を取り除く必要があり、これに伴うコアロジックを追加。
 - 前回同様、Lean UX キャンバス起点でソフトウェアの機能追加を実施。
 
-**デザインモック：TBD（クリックで操作可能なモックを開く）**
+**デザインモック（クリックで操作可能なモックを開く）**
 
 [![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock_anomaly.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Anomaly-Monitor/ux/design-mock_anomaly.html)
 
