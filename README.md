@@ -7,7 +7,7 @@
 
 **デザインモック：TBD（クリックで操作可能なモックを開く）**
 
-[![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)
+[![デザインモック（クリックで操作可能なモックを開く）](ux/design-mock_anomaly.png)](https://is-reaction-wheel.github.io/Lean-UX-to-Anomaly-Monitor/ux/design-mock_anomaly.html)
 
 ## 開発の進め方
 - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)に対する機能追加として、異常検知を実装する。
@@ -51,7 +51,7 @@
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、[Lean UX キャンバス](ux/lean-ux-canvas_anomaly.md)を作成。
 5. UI の要件定義と情報設計。
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、[要件定義](ux/scope-requirements_anomaly.md), [情報設計書とワイヤーフレーム](ux/information-architecture_anomaly.md)を作成。
-6. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Code/ux/design-mock.html)の作成。
+6. VS Code 内での[デザインモック](https://is-reaction-wheel.github.io/Lean-UX-to-Anomaly-Monitor/ux/design-mock_anomaly.html)の作成。
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、デザインモックを作成。
 7. 仕様駆動開発（SDD）によるフロントエンド + バックエンドの実装。
     - [前リポジトリ](https://github.com/IS-reaction-wheel/Lean-UX-to-Code)と同様に、仕様駆動開発を実施。
