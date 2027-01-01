@@ -1,4 +1,4 @@
-"""エリア C（週次発電効率 全体俯瞰タイムライン・表示切替・注意書き・ガイド）コンポーネント."""
+"""エリア C（週次発電効率 全体俯瞰タイムライン：インプレース更新でスクロール維持）."""
 
 from __future__ import annotations
 
@@ -17,79 +17,156 @@ def render_efficiency_timeline(
     anomaly: AnomalyAnalysisResult,
     *,
     on_select_event: Callable[[str], None],
-    on_change_efficiency_mode: Callable[[EfficiencyMode], None],
-    on_toggle_upper: Callable[[bool], None],
-    on_toggle_warn: Callable[[bool], None],
-    on_toggle_method: Callable[[MethodKey, bool], None],
-) -> None:
-    """異常モニタリング右ペイン（全体俯瞰タイムライン＋3 種別イベント帯）を描画する.
+) -> Callable[[], None]:
+    """異常モニタリング右ペイン（全体俯瞰タイムライン）を描画し、チャート更新関数を返す.
+
+    指標・フィルタ切替時は DOM を再構築せず `chart.update()` のみ実行することで、
+    画面のちらつきとスクロール位置の飛びを完全に防止する。
 
     Args:
         state: 画面状態。
         anomaly: 異常検知結果 DTO。
         on_select_event: イベント帯クリック時のコールバック。
-        on_change_efficiency_mode: 未調整／季節調整後の切替コールバック。
-        on_toggle_upper: 上振れ表示 ON/OFF コールバック。
-        on_toggle_warn: 注意レベル表示 ON/OFF コールバック。
-        on_toggle_method: 3 種別レイヤー ON/OFF コールバック。
+
+    Returns:
+        外部（B2 選択連動など）からチャートのみをインプレース更新するためのコールバック。
     """
+    chart_holder: list[ui.echart] = []
+    btn_raw_holder: list[ui.button] = []
+    btn_sa_holder: list[ui.button] = []
+    chk_upper_holder: list[ui.checkbox] = []
+    chk_warn_holder: list[ui.checkbox] = []
+    chk_method_holders: dict[MethodKey, ui.checkbox] = {}
+
+    def _refresh_chart_in_place() -> None:
+        if not chart_holder:
+            return
+        new_opts = build_timeline_options(
+            anomaly.weekly,
+            anomaly.events,
+            efficiency_mode=state.efficiency_mode,
+            show_upper=state.show_upper_events,
+            show_warn=state.show_warn_level,
+            enabled_methods=state.enabled_methods,
+            selected_event_id=state.selected_event_id,
+        )
+        chart = chart_holder[0]
+        chart.options.clear()
+        chart.options.update(new_opts)
+        chart.update()
+
+        # ボタン・チェックボックスの表示状態も DOM 再構築なしで同期
+        if btn_raw_holder and btn_sa_holder:
+            is_raw = state.efficiency_mode == "raw"
+            btn_raw_holder[0].props(
+                "unelevated dense size=xs color=grey-10 no-caps"
+                if is_raw
+                else "outline dense size=xs color=grey-7 no-caps"
+            )
+            btn_sa_holder[0].props(
+                "unelevated dense size=xs color=grey-10 no-caps"
+                if not is_raw
+                else "outline dense size=xs color=grey-7 no-caps"
+            )
+        if chk_upper_holder and chk_upper_holder[0].value != state.show_upper_events:
+            chk_upper_holder[0].value = state.show_upper_events
+        if chk_warn_holder and chk_warn_holder[0].value != state.show_warn_level:
+            chk_warn_holder[0].value = state.show_warn_level
+        for mk, chk in chk_method_holders.items():
+            wanted = mk in state.enabled_methods
+            if chk.value != wanted:
+                chk.value = wanted
+
+    def _set_mode(mode: EfficiencyMode) -> None:
+        if state.efficiency_mode == mode:
+            return
+        state.efficiency_mode = mode
+        _refresh_chart_in_place()
+
+    def _set_upper(val: bool) -> None:
+        state.show_upper_events = val
+        _refresh_chart_in_place()
+
+    def _set_warn(val: bool) -> None:
+        state.show_warn_level = val
+        _refresh_chart_in_place()
+
+    def _set_method(mk: MethodKey, enabled: bool) -> None:
+        if enabled:
+            state.enabled_methods.add(mk)
+        else:
+            state.enabled_methods.discard(mk)
+        _refresh_chart_in_place()
+
     with ui.card().classes(
-        "w-full bg-white border border-slate-200 shadow-none rounded-lg p-4 gap-2.5"
+        "w-full h-[460px] bg-white border border-slate-200 shadow-none rounded-lg p-3 "
+        "flex flex-col gap-1.5"
     ):
-        # ヘッダー＋表示切替バー
-        with ui.row().classes("w-full items-center justify-between flex-wrap gap-2"):
-            with ui.row().classes("items-center gap-2"):
-                ui.label("週次発電効率 全体俯瞰タイムライン").classes(
-                    "text-sm font-semibold text-slate-800"
-                )
-                with ui.row().classes("items-center gap-1"):
-                    for mode_key, label in (("raw", "未調整"), ("sa", "季節調整後")):
-                        is_active = state.efficiency_mode == mode_key
-                        props = (
-                            "unelevated dense size=xs color=blue-8 no-caps"
-                            if is_active
-                            else "outline dense size=xs color=grey-7 no-caps"
-                        )
-                        ui.button(
-                            label,
-                            on_click=lambda _, m=mode_key: on_change_efficiency_mode(m),
-                        ).props(props)
-
-            with ui.row().classes("items-center gap-3 text-xs text-slate-600"):
-                ui.checkbox(
-                    "上振れ（参考）",
-                    value=state.show_upper_events,
-                    on_change=lambda e: on_toggle_upper(bool(e.value)),
-                ).props("dense")
-                ui.checkbox(
-                    "注意レベル",
-                    value=state.show_warn_level,
-                    on_change=lambda e: on_toggle_warn(bool(e.value)),
-                ).props("dense")
-
-        # 3 種別フィルタ＋色凡例
+        # ヘッダー＋表示切替コントロール（モック準拠）
         with ui.row().classes(
-            "w-full items-center justify-between flex-wrap gap-2 pb-1 border-b border-slate-100"
+            "w-full items-center justify-between flex-wrap gap-2 pb-1.5 border-b border-slate-100"
         ):
-            with ui.row().classes("items-center gap-3 text-xs text-slate-700"):
-                for m_key in ("cpd", "ewma", "t2"):
-                    mk: MethodKey = m_key
-                    ui.checkbox(
-                        method_display_label(mk),
-                        value=mk in state.enabled_methods,
-                        on_change=lambda e, k=mk: on_toggle_method(k, bool(e.value)),
-                    ).props("dense")
+            ui.label("週次発電効率 全体推移").classes("text-sm font-bold text-slate-800")
 
-            with ui.row().classes("items-center gap-3 text-[11px] text-slate-500"):
-                with ui.row().classes("items-center gap-1"):
-                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-red-600")
-                    ui.label("効率低下（優先確認）")
-                with ui.row().classes("items-center gap-1"):
-                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-amber-500")
-                    ui.label("注意レベル")
-                with ui.row().classes("items-center gap-1"):
-                    ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-blue-600")
-                    ui.label("上振れ（参考）")
+            with ui.row().classes("items-center gap-2 flex-wrap text-[11px] text-slate-600"):
+                with ui.row().classes("items-center gap-0.5"):
+                    b_raw = ui.button(
+                        "未調整効率",
+                        on_click=lambda: _set_mode("raw"),
+                    ).props(
+                        "unelevated dense size=xs color=grey-10 no-caps"
+                        if state.efficiency_mode == "raw"
+                        else "outline dense size=xs color=grey-7 no-caps"
+                    )
+                    b_sa = ui.button(
+                        "季節調整後",
+                        on_click=lambda: _set_mode("sa"),
+                    ).props(
+                        "unelevated dense size=xs color=grey-10 no-caps"
+                        if state.efficiency_mode == "sa"
+                        else "outline dense size=xs color=grey-7 no-caps"
+                    )
+                    btn_raw_holder.append(b_raw)
+                    btn_sa_holder.append(b_sa)
+
+                chk_u = ui.checkbox(
+                    "上振れ",
+                    value=state.show_upper_events,
+                    on_change=lambda e: _set_upper(bool(e.value)),
+                ).props("dense size=xs")
+                chk_w = ui.checkbox(
+                    "注意(軽微)",
+                    value=state.show_warn_level,
+                    on_change=lambda e: _set_warn(bool(e.value)),
+                ).props("dense size=xs")
+                chk_upper_holder.append(chk_u)
+                chk_warn_holder.append(chk_w)
+
+                ui.label("|").classes("text-slate-300")
+                method_items: tuple[tuple[MethodKey, str], ...] = (
+                    ("cpd", "水準変化"),
+                    ("ewma", "傾向ずれ"),
+                    ("t2", "突発値"),
+                )
+                for mk, short_lbl in method_items:
+                    chk_m = ui.checkbox(
+                        short_lbl,
+                        value=mk in state.enabled_methods,
+                        on_change=lambda e, k=mk: _set_method(k, bool(e.value)),
+                    ).props("dense size=xs")
+                    chk_method_holders[mk] = chk_m
+
+        # 色凡例
+        with ui.row().classes("w-full items-center gap-4 text-[10px] text-slate-500 flex-wrap"):
+            with ui.row().classes("items-center gap-1"):
+                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-red-600")
+                ui.label("異常（低下・優先確認）")
+            with ui.row().classes("items-center gap-1"):
+                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-amber-500")
+                ui.label("注意レベル（軽微）")
+            with ui.row().classes("items-center gap-1"):
+                ui.element("span").classes("inline-block w-2.5 h-2.5 rounded-sm bg-blue-600")
+                ui.label("上振れ（参考）")
 
         # ECharts 全体俯瞰タイムライン
         options = build_timeline_options(
@@ -109,60 +186,51 @@ def render_efficiency_timeline(
                 if isinstance(eid, str) and eid:
                     on_select_event(eid)
 
-        ui.echart(options, on_point_click=_handle_chart_click).classes("w-full h-[320px]")
+        chart = ui.echart(options, on_point_click=_handle_chart_click).classes(
+            "w-full flex-1 min-h-0"
+        )
+        chart_holder.append(chart)
 
-        # 判断上の注意書き（CR-10：常時表示）
-        with ui.row().classes(
-            "w-full bg-slate-50 border border-slate-200 rounded px-3 py-2 text-[11px] "
-            "text-slate-600 items-start gap-2"
-        ):
-            ui.label(
-                "判断上の注意：異常検知は「確認すべき期間の自動提案」です。"
-                "積雪・パネル汚れ・近隣の影・横浜地方気象台との局所的な天候差も含み得るため、"
-                "修理要否などの最終判断は詳細診断と現地状況を踏まえて行ってください。"
-            )
-
-        # 除外データ注記（CR-8）＆ 読み方ガイド（CR-12：専門用語の段階開示）
-        with ui.row().classes("w-full gap-2"):
+        # 下部：読み方ガイド & 除外データ注記（コンパクト折りたたみ）
+        with ui.row().classes("w-full gap-2 pt-1 border-t border-slate-100"):
             with ui.expansion(
-                f"除外データの内訳（不完全週 {anomaly.excluded_incomplete_weeks} 週 / "
-                f"発電量不完全日 {anomaly.excluded_power_incomplete_days} 日 / "
-                f"気象欠損日 {anomaly.excluded_weather_missing_days} 日）",
-                icon="info",
-            ).classes("flex-1 text-xs text-slate-600 bg-slate-50 rounded border border-slate-200"):
-                with ui.column().classes("p-2 gap-1 text-[11px] text-slate-600"):
-                    ui.label(
-                        "・発電量は 24 時間すべて揃う完全日のみ、気象データは平均気温・日照時間の"
-                        "双方が有効な日のみを日付で内部結合しています。"
-                    )
-                    ui.label(
-                        "・内部結合後、月曜起算で 7 日間すべて揃う完全週のみを週次発電効率の"
-                        "算出対象としています（不完全週の統計的補完は行いません）。"
-                    )
-
-            with ui.expansion(
-                "異常検知の読み方ガイド（3 種類の違いと統計手法の補足）",
+                "読み方ガイド（3種別・色の意味）",
                 icon="help_outline",
-            ).classes("flex-1 text-xs text-slate-600 bg-slate-50 rounded border border-slate-200"):
-                with ui.column().classes("p-2 gap-1.5 text-[11px] text-slate-600"):
+            ).classes(
+                "flex-1 text-[11px] text-slate-600 bg-slate-50 rounded border border-slate-200"
+            ):
+                with ui.column().classes("p-2 gap-1 text-[11px] text-slate-600"):
                     cpd_tech = method_tech_name("cpd", anomaly.config)
                     ewma_tech = method_tech_name("ewma", anomaly.config)
                     t2_tech = method_tech_name("t2", anomaly.config)
                     ui.label(
-                        f"・{method_display_label('cpd')}（専門名：{cpd_tech}）："
-                        "直近 1 年の中で少し前と今の平均水準が一段変わったかを検知し、"
-                        "境目（変化点）を示します。"
+                        f"・{method_display_label('cpd')}（{cpd_tech}）："
+                        "直近 1 年内で少し前と今の水準が一段変わったかを検知し変化点を示します。"
                     )
                     ui.label(
-                        f"・{method_display_label('ewma')}（専門名：{ewma_tech}）："
-                        "全期間の基準に対して、直近の傾向が持続的にずれていないかを検知します"
-                        "（経年劣化に強い）。"
+                        f"・{method_display_label('ewma')}（{ewma_tech}）："
+                        "全期間の基準に対して直近の傾向が持続的にずれていないかを検知します。"
                     )
                     ui.label(
-                        f"・{method_display_label('t2')}（専門名：{t2_tech}）："
-                        "今この 1 週だけ極端に外れた突発値を検知し、"
-                        "他の手法の基準計算から自動除外します。"
+                        f"・{method_display_label('t2')}（{t2_tech}）："
+                        "1 週だけ極端に外れた突発値を検知し、他手法の基準計算から自動除外します。"
                     )
-                    ui.label(
-                        "※ まず赤色（効率低下の確定検知）を優先して確認してください。"
-                    ).classes("font-semibold text-red-700")
+
+            excl_days = (
+                anomaly.excluded_power_incomplete_days + anomaly.excluded_weather_missing_days
+            )
+            with ui.expansion(
+                f"除外データ注記（不完全週 {anomaly.excluded_incomplete_weeks} 週 / "
+                f"欠損・不完全日 {excl_days} 日）",
+                icon="info",
+            ).classes(
+                "flex-1 text-[11px] text-slate-600 bg-slate-50 rounded border border-slate-200"
+            ):
+                ui.label(
+                    f"発電量不完全日 {anomaly.excluded_power_incomplete_days} 日・"
+                    f"気象欠損日 {anomaly.excluded_weather_missing_days} 日・"
+                    f"完全 7 日未満の不完全週 {anomaly.excluded_incomplete_weeks} 週を"
+                    "除外しています。"
+                ).classes("p-2 text-[11px] text-slate-600")
+
+    return _refresh_chart_in_place

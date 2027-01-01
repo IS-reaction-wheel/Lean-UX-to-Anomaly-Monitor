@@ -11,7 +11,6 @@ from src.application.dto import AnalysisConfig, AnalysisResult, RawFileInput
 TabKey = Literal["c", "d", "e"]
 ViewKey = Literal["anomaly", "monthly"]
 EfficiencyMode = Literal["raw", "sa"]
-EventListFilter = Literal["lower_only", "all"]
 MethodKey = Literal["t2", "ewma", "cpd"]
 
 
@@ -34,9 +33,11 @@ class DashboardState:
         selected_event_id: 異常モニタリング側で選択中のイベント ID。
         efficiency_mode: C 全体俯瞰タイムラインの指標切替（既定 `"raw"`）。
         drilldown_efficiency_mode: D 52 週詳細診断の指標切替（既定 `"sa"`）。
-        show_upper_events: 上振れ（上側イベント）の表示 ON/OFF（既定 `False`）。
-        show_warn_level: 注意レベル（α = 0.05）の表示 ON/OFF（既定 `False`）。
-        event_list_filter: B2 イベント一覧のフィルタ（既定 `"lower_only"`）。
+        drilldown_show_kwh: D 52 週詳細診断の週次実発電量重ね表示 ON/OFF（既定 `False`）。
+        show_upper_events: C 上振れ（上側イベント）の表示 ON/OFF（既定 `False`）。
+        show_warn_level: C 注意レベル（α = 0.05）の表示 ON/OFF（既定 `False`）。
+        list_show_upper: B2 検知一覧に上振れ（確定）を含めるか（既定 `False`）。
+        list_show_warn: B2 検知一覧に軽微（注意レベル）を含めるか（既定 `False`）。
         enabled_methods: C の 3 種別イベント帯フィルタ。
         settings_open: F 詳細設定ドロワーの開閉状態。
         focus_year: 月次比較（E）B(a) 基準レンジ図で折れ線強調する年。
@@ -57,9 +58,11 @@ class DashboardState:
     selected_event_id: str | None = None
     efficiency_mode: EfficiencyMode = "raw"
     drilldown_efficiency_mode: EfficiencyMode = "sa"
+    drilldown_show_kwh: bool = False
     show_upper_events: bool = False
     show_warn_level: bool = False
-    event_list_filter: EventListFilter = "lower_only"
+    list_show_upper: bool = False
+    list_show_warn: bool = False
     enabled_methods: set[MethodKey] = field(default_factory=lambda: {"t2", "ewma", "cpd"})
     settings_open: bool = False
     focus_year: int | None = None

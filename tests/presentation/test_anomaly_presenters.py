@@ -202,7 +202,32 @@ def test_build_timeline_and_drilldown_options_distinguish_cpd_vs_ewma() -> None:
 
     cpd_opt = build_drilldown_options(weekly, cpd_ev, [cpd_ev, ewma_ev], efficiency_mode="sa")
     ewma_opt = build_drilldown_options(weekly, ewma_ev, [cpd_ev, ewma_ev], efficiency_mode="sa")
-    assert cpd_opt["series"][1]["name"] == "変化点前後 2水準"
-    assert cpd_opt["series"][1]["step"] == "end"
-    assert ewma_opt["series"][1]["name"] == "逐次基準線"
-    assert ewma_opt["series"][1]["step"] is False
+    assert cpd_opt["series"][0]["name"] == "変化点前後 2水準"
+    assert cpd_opt["series"][0]["step"] == "end"
+    assert cpd_opt["series"][0]["lineStyle"]["color"] == "#DC2626"
+    assert ewma_opt["series"][0]["name"] == "逐次基準線"
+    assert ewma_opt["series"][0]["step"] is False
+
+    # 上振れ CPD は青色・1 週イベントでも網掛け範囲（±0.45）が生成される
+    up_cpd = AnomalyEvent(
+        event_id="EV-UP",
+        method="cpd",
+        direction="upper",
+        level="alarm",
+        start_date=weekly[60].week_mid_date,
+        end_date=weekly[60].week_mid_date,
+        span_weeks=1,
+        tau_date=weekly[50].week_mid_date,
+        pre_level_sa=0.84,
+        post_level_sa=0.91,
+        diff_pt=7.0,
+        diff_kwh=60.0,
+        week_dates=[weekly[60].week_mid_date],
+    )
+    up_opt = build_drilldown_options(weekly, up_cpd, [up_cpd], efficiency_mode="sa", show_kwh=True)
+    assert up_opt["series"][0]["type"] == "bar"
+    assert up_opt["series"][1]["lineStyle"]["color"] == "#2563EB"
+    mark_area_data = up_opt["series"][2]["markArea"]["data"]
+    assert len(mark_area_data) == 1
+    assert mark_area_data[0][0]["xAxis"] < mark_area_data[0][1]["xAxis"]
+    assert "37, 99, 235" in mark_area_data[0][0]["itemStyle"]["color"]

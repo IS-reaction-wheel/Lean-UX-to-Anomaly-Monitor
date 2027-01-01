@@ -18,11 +18,11 @@ EfficiencyMode = Literal["raw", "sa"]
 MethodKey = Literal["t2", "ewma", "cpd"]
 
 COLOR_ACTUAL_LINE = "#1F2937"
-COLOR_BASELINE_LINE = "#9CA3AF"
+COLOR_BASELINE_LINE = "#94A3B8"
 COLOR_LOWER_ALARM = "#DC2626"
 COLOR_UPPER_ALARM = "#2563EB"
 COLOR_WARN = "#D97706"
-COLOR_SELECTED_BG = "rgba(220, 38, 38, 0.14)"
+COLOR_KWH_BAR = "rgba(148, 163, 184, 0.30)"
 
 
 def filter_visible_events(
@@ -56,10 +56,37 @@ def filter_visible_events(
 
 
 def _event_color(event: AnomalyEvent) -> str:
-    """イベントの方向・判定レベルに応じた表示色を返す."""
+    """イベントの方向・判定レベルに応じた主表示色を返す."""
     if event.level == "warn":
         return COLOR_WARN
     return COLOR_LOWER_ALARM if event.direction == "lower" else COLOR_UPPER_ALARM
+
+
+def _event_area_rgba(event: AnomalyEvent, *, alpha: float = 0.16) -> str:
+    """イベントの方向・判定レベルに応じた網掛け背景色（RGBA）を返す."""
+    if event.level == "warn":
+        return f"rgba(217, 119, 6, {alpha})"
+    if event.direction == "lower":
+        return f"rgba(220, 38, 38, {alpha})"
+    return f"rgba(37, 99, 235, {alpha})"
+
+
+def _build_mark_area_span(
+    start_idx: int,
+    end_idx: int,
+    color_rgba: str,
+) -> list[dict[str, Any]]:
+    """カテゴリ軸上で単週（start == end）でも幅が消えない markArea 範囲を生成する."""
+    # カテゴリ軸でも数値インデックス指定 (idx ± 0.45) を使うことで 1 週イベントも網掛け表示される
+    return [
+        {
+            "xAxis": max(0.0, start_idx - 0.45),
+            "itemStyle": {"color": color_rgba},
+        },
+        {
+            "xAxis": end_idx + 0.45,
+        },
+    ]
 
 
 def slice_drilldown_window(
@@ -166,7 +193,6 @@ def build_timeline_options(
                 else None
             )
 
-    # 下段イベント帯用データ（Y 軸カテゴリ: 0=直近1年の水準変化, 1=長期傾向のずれ, 2=単発の突発値）
     track_labels = [
         method_display_label("cpd"),
         method_display_label("ewma"),
@@ -182,16 +208,17 @@ def build_timeline_options(
         color = _event_color(ev)
         is_selected = ev.event_id == selected_event_id
         track_y = method_to_track[ev.method]
-        if is_selected:
-            mark_areas.append(
-                [
-                    {
-                        "xAxis": ev.start_date,
-                        "itemStyle": {"color": COLOR_SELECTED_BG},
-                    },
-                    {"xAxis": ev.end_date},
-                ]
-            )
+        s_idx = date_to_idx.get(ev.start_date)
+        e_idx = date_to_idx.get(ev.end_date)
+        if s_idx is not None and e_idx is not None:
+            if is_selected:
+                mark_areas.append(
+                    _build_mark_area_span(s_idx, e_idx, _event_area_rgba(ev, alpha=0.22))
+                )
+            elif ev.level == "alarm":
+                mark_areas.append(
+                    _build_mark_area_span(s_idx, e_idx, _event_area_rgba(ev, alpha=0.08))
+                )
         for w_date in ev.week_dates:
             if w_date not in date_to_idx:
                 continue
@@ -203,7 +230,7 @@ def build_timeline_options(
                         f"{method_display_label(ev.method)} / {event_status_label(ev)}"
                         f" ({ev.start_date}〜{ev.end_date})"
                     ),
-                    "symbol": "diamond" if ev.method == "t2" else "roundRect",
+                    "symbol": "triangle" if ev.method == "t2" else "roundRect",
                     "symbolSize": [11, 11] if is_selected else [8, 9],
                     "itemStyle": {
                         "color": color,
@@ -225,14 +252,14 @@ def build_timeline_options(
         },
         "axisPointer": {"link": [{"xAxisIndex": "all"}]},
         "legend": {
-            "top": 2,
+            "top": 0,
             "right": 12,
             "textStyle": {"fontSize": 11, "color": "#475569"},
             "data": [eff_name, base_name],
         },
         "grid": [
-            {"left": 56, "right": 20, "top": 32, "height": "58%"},
-            {"left": 118, "right": 20, "top": "74%", "height": "20%"},
+            {"left": 56, "right": 18, "top": 28, "height": "58%"},
+            {"left": 118, "right": 18, "top": "73%", "height": "21%"},
         ],
         "xAxis": [
             {
@@ -275,7 +302,9 @@ def build_timeline_options(
                 "yAxisIndex": 0,
                 "data": base_values,
                 "showSymbol": False,
+                "itemStyle": {"color": COLOR_BASELINE_LINE},
                 "lineStyle": {"color": COLOR_BASELINE_LINE, "width": 1.4, "type": "dashed"},
+                "emphasis": {"disabled": True},
                 "z": 1,
             },
             {
@@ -285,8 +314,15 @@ def build_timeline_options(
                 "yAxisIndex": 0,
                 "data": eff_values,
                 "showSymbol": False,
-                "lineStyle": {"color": COLOR_ACTUAL_LINE, "width": 1.6},
-                "markArea": {"silent": True, "data": mark_areas} if mark_areas else {},
+                "itemStyle": {"color": COLOR_ACTUAL_LINE},
+                "lineStyle": {"color": COLOR_ACTUAL_LINE, "width": 1.5},
+                "markArea": {
+                    "silent": True,
+                    "label": {"show": False},
+                    "data": mark_areas,
+                }
+                if mark_areas
+                else {},
                 "z": 2,
             },
             {
@@ -307,19 +343,23 @@ def build_drilldown_options(
     all_events: Sequence[AnomalyEvent],
     *,
     efficiency_mode: EfficiencyMode = "sa",
+    show_kwh: bool = False,
     window_weeks: int = 52,
 ) -> dict[str, Any]:
     """エリア D: 選択イベントの 52 週詳細診断 ECharts オプションを構築する.
 
     - CPD（水準変化）のみ変化点 τ̂ 前後の 2 水準段差線（未調整時は季節復元カーブ）を描画。
     - SS-EWMA / 逐次 T² は逐次基準線を描画。
-    - 同期間内の T² 除外突発値・SS-EWMA 継続異常帯・週次実発電量（右軸バー）を重ね表示。
+    - 水準線・変化点・網掛けの色はイベントの方向・判定レベル
+      （赤＝低下／青＝上振れ／黄＝注意）に連動。
+    - 1 週のみのイベントでもカテゴリインデックス幅（±0.45）で網掛けが確実に表示される。
 
     Args:
         weekly: 全週次発電効率系列。
         event: 詳細診断対象の選択イベント。
         all_events: 同期間内の他手法イベントを重ね表示するための全イベント一覧。
         efficiency_mode: `"sa"`（既定：季節調整後）または `"raw"`（未調整）。
+        show_kwh: 右軸に週次実発電量（kWh/週）を重ね表示するか（既定 `False`）。
         window_weeks: ズーム窓幅（既定 52 週）。
 
     Returns:
@@ -327,7 +367,10 @@ def build_drilldown_options(
     """
     _, _, sliced = slice_drilldown_window(weekly, event, window_weeks=window_weeks)
     dates = [pt.week_mid_date for pt in sliced]
-    date_set = set(dates)
+    date_to_idx = {d: i for i, d in enumerate(dates)}
+
+    event_color = _event_color(event)
+    event_area_color = _event_area_rgba(event, alpha=0.18)
 
     eff_values: list[float | None] = []
     ref_values: list[float | None] = []
@@ -381,88 +424,59 @@ def build_drilldown_options(
                 }
             )
 
-    # 選択イベント帯および同期間内の SS-EWMA 確定異常帯を markArea へ配置
+    # 選択イベント帯（1 週イベントでも幅 ±0.45 で確実に網掛け表示）
     mark_areas: list[list[dict[str, Any]]] = []
-    if event.start_date in date_set and event.end_date in date_set:
-        mark_areas.append(
-            [
-                {
-                    "name": "選択検知区間",
-                    "xAxis": event.start_date,
-                    "itemStyle": {"color": "rgba(220, 38, 38, 0.16)"},
-                },
-                {"xAxis": event.end_date},
-            ]
-        )
+    ev_s_idx = date_to_idx.get(event.start_date)
+    ev_e_idx = date_to_idx.get(event.end_date)
+    if ev_s_idx is not None and ev_e_idx is not None:
+        mark_areas.append(_build_mark_area_span(ev_s_idx, ev_e_idx, event_area_color))
+
+    # 同期間内の他手法（SS-EWMA 確定）帯も薄く重ねる
     for other in all_events:
         if other.event_id == event.event_id or other.method != "ewma" or other.level != "alarm":
             continue
-        if other.start_date in date_set and other.end_date in date_set:
-            mark_areas.append(
-                [
-                    {
-                        "name": "長期傾向ずれ",
-                        "xAxis": other.start_date,
-                        "itemStyle": {"color": "rgba(217, 119, 6, 0.12)"},
-                    },
-                    {"xAxis": other.end_date},
-                ]
-            )
+        o_s = date_to_idx.get(other.start_date)
+        o_e = date_to_idx.get(other.end_date)
+        if o_s is not None and o_e is not None:
+            mark_areas.append(_build_mark_area_span(o_s, o_e, _event_area_rgba(other, alpha=0.09)))
 
     mark_lines: list[dict[str, Any]] = []
-    if event.method == "cpd" and event.tau_date is not None and event.tau_date in date_set:
+    if event.method == "cpd" and event.tau_date is not None and event.tau_date in date_to_idx:
         mark_lines.append(
             {
                 "xAxis": event.tau_date,
-                "label": {"formatter": f"変化点 {event.tau_date}", "fontSize": 10},
-                "lineStyle": {"color": COLOR_LOWER_ALARM, "width": 1.6, "type": "dashed"},
+                "label": {
+                    "formatter": f"変化点 {event.tau_date}",
+                    "fontSize": 10,
+                    "color": event_color,
+                    "distance": 4,
+                },
+                "lineStyle": {"color": event_color, "width": 1.6, "type": "dashed"},
             }
         )
 
     eff_label = "季節調整後 効率 (%)" if efficiency_mode == "sa" else "未調整 効率 (%)"
     ref_label = "変化点前後 2水準" if use_cpd_two_level else "逐次基準線"
+    ref_color = event_color if use_cpd_two_level else COLOR_BASELINE_LINE
 
-    return {
-        "animation": False,
-        "tooltip": {"trigger": "axis"},
-        "legend": {
-            "top": 2,
-            "right": 12,
-            "textStyle": {"fontSize": 11, "color": "#475569"},
-        },
-        "grid": {"left": 56, "right": 56, "top": 36, "bottom": 30},
-        "xAxis": {
-            "type": "category",
-            "data": dates,
-            "axisLabel": {"fontSize": 10, "color": "#64748B"},
-        },
-        "yAxis": [
-            {
-                "type": "value",
-                "name": "効率 (%)",
-                "nameTextStyle": {"fontSize": 10, "color": "#64748B"},
-                "scale": True,
-                "axisLabel": {"fontSize": 10, "color": "#64748B"},
-                "splitLine": {"lineStyle": {"color": "#E2E8F0"}},
-            },
-            {
-                "type": "value",
-                "name": "発電量 (kWh/週)",
-                "nameTextStyle": {"fontSize": 10, "color": "#94A3B8"},
-                "axisLabel": {"fontSize": 10, "color": "#94A3B8"},
-                "splitLine": {"show": False},
-            },
-        ],
-        "series": [
+    series: list[dict[str, Any]] = []
+    if show_kwh:
+        series.append(
             {
                 "name": "実発電量 (kWh/週)",
                 "type": "bar",
                 "yAxisIndex": 1,
                 "data": kwh_values,
-                "itemStyle": {"color": "rgba(148, 163, 184, 0.28)"},
+                "itemStyle": {"color": COLOR_KWH_BAR},
+                "emphasis": {"disabled": True},
+                "select": {"disabled": True},
                 "barMaxWidth": 12,
                 "z": 1,
-            },
+            }
+        )
+
+    series.extend(
+        [
             {
                 "name": ref_label,
                 "type": "line",
@@ -470,11 +484,13 @@ def build_drilldown_options(
                 "data": ref_values,
                 "showSymbol": False,
                 "step": "end" if (use_cpd_two_level and efficiency_mode == "sa") else False,
+                "itemStyle": {"color": ref_color},
                 "lineStyle": {
-                    "color": COLOR_LOWER_ALARM if use_cpd_two_level else COLOR_BASELINE_LINE,
+                    "color": ref_color,
                     "width": 1.8 if use_cpd_two_level else 1.4,
                     "type": "solid" if use_cpd_two_level else "dashed",
                 },
+                "emphasis": {"disabled": True},
                 "z": 2,
             },
             {
@@ -484,8 +500,15 @@ def build_drilldown_options(
                 "data": eff_values,
                 "showSymbol": True,
                 "symbolSize": 4,
+                "itemStyle": {"color": COLOR_ACTUAL_LINE},
                 "lineStyle": {"color": COLOR_ACTUAL_LINE, "width": 1.8},
-                "markArea": {"silent": True, "data": mark_areas} if mark_areas else {},
+                "markArea": {
+                    "silent": True,
+                    "label": {"show": False},
+                    "data": mark_areas,
+                }
+                if mark_areas
+                else {},
                 "markLine": {"silent": True, "symbol": "none", "data": mark_lines}
                 if mark_lines
                 else {},
@@ -497,8 +520,51 @@ def build_drilldown_options(
                 "yAxisIndex": 0,
                 "data": t2_excluded_points,
                 "symbol": "diamond",
-                "symbolSize": 10,
+                "symbolSize": 9,
+                "itemStyle": {"color": "#7C3AED"},
                 "z": 4,
             },
-        ],
+        ]
+    )
+
+    y_axes: list[dict[str, Any]] = [
+        {
+            "type": "value",
+            "name": "効率 (%)",
+            "nameGap": 10,
+            "nameTextStyle": {"fontSize": 10, "color": "#64748B"},
+            "scale": True,
+            "axisLabel": {"fontSize": 10, "color": "#64748B"},
+            "splitLine": {"lineStyle": {"color": "#E2E8F0"}},
+        }
+    ]
+    if show_kwh:
+        y_axes.append(
+            {
+                "type": "value",
+                "name": "kWh/週",
+                "nameGap": 10,
+                "nameTextStyle": {"fontSize": 10, "color": "#94A3B8"},
+                "axisLabel": {"fontSize": 10, "color": "#94A3B8"},
+                "splitLine": {"show": False},
+            }
+        )
+
+    return {
+        "animation": False,
+        "tooltip": {"trigger": "axis"},
+        "legend": {
+            "top": 2,
+            "left": "center",
+            "itemGap": 14,
+            "textStyle": {"fontSize": 11, "color": "#475569"},
+        },
+        "grid": {"left": 52, "right": 50 if show_kwh else 20, "top": 48, "bottom": 28},
+        "xAxis": {
+            "type": "category",
+            "data": dates,
+            "axisLabel": {"fontSize": 10, "color": "#64748B"},
+        },
+        "yAxis": y_axes,
+        "series": series,
     }
